@@ -62,6 +62,14 @@ export default function PromoteStudentDialog({ student, open, onOpenChange }: Pr
 
   const { data: ranks } = useQuery<Rank[]>({
     queryKey: ["/api/ranks", selectedProgramId],
+    queryFn: async () => {
+      const url = selectedProgramId 
+        ? `/api/ranks?programId=${selectedProgramId}`
+        : "/api/ranks";
+      const response = await fetch(url, { credentials: "include" });
+      if (!response.ok) throw new Error("Failed to fetch ranks");
+      return response.json();
+    },
     enabled: open && !!selectedProgramId,
   });
 

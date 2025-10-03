@@ -336,14 +336,39 @@ export class DatabaseStorage implements IStorage {
   }
   
   async promoteStudent(tenantId: string, studentId: string, rankId: string, awardedBy: string, notes?: string): Promise<StudentRank> {
+    // Verify student exists and belongs to tenant
+    const [student] = await db
+      .select()
+      .from(students)
+      .where(and(eq(students.tenantId, tenantId), eq(students.id, studentId)))
+      .limit(1);
+    
+    if (!student) {
+      throw new Error("Student not found or does not belong to this tenant");
+    }
+    
+    // Verify rank exists and belongs to tenant
+    // Note: Cross-program promotion is allowed (students can switch programs)
+    const [rank] = await db
+      .select()
+      .from(ranks)
+      .where(and(eq(ranks.tenantId, tenantId), eq(ranks.id, rankId)))
+      .limit(1);
+    
+    if (!rank) {
+      throw new Error("Rank not found or does not belong to this tenant");
+    }
+    
+    // Log the promotion in history
     const [promotion] = await db
       .insert(studentRanks)
       .values({ tenantId, studentId, rankId, awardedBy, notes })
       .returning();
     
+    // Update student's current rank and program (program switches are allowed via promotion)
     await db
       .update(students)
-      .set({ currentRankId: rankId, updatedAt: new Date() })
+      .set({ currentRankId: rankId, programId: rank.programId, updatedAt: new Date() })
       .where(and(eq(students.tenantId, tenantId), eq(students.id, studentId)));
     
     return promotion;

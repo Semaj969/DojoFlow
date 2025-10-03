@@ -26,7 +26,15 @@ export default function StudentProgress() {
   });
 
   const { data: beltDistribution, isLoading: isLoadingDistribution } = useQuery<BeltDistribution[]>({
-    queryKey: ["/api/ranks/belt-distribution", selectedProgramId !== "all" ? selectedProgramId : undefined],
+    queryKey: ["/api/ranks/belt-distribution", selectedProgramId !== "all" ? selectedProgramId : null],
+    queryFn: async () => {
+      const url = selectedProgramId !== "all" 
+        ? `/api/ranks/belt-distribution?programId=${selectedProgramId}`
+        : "/api/ranks/belt-distribution";
+      const response = await fetch(url, { credentials: "include" });
+      if (!response.ok) throw new Error("Failed to fetch belt distribution");
+      return response.json();
+    },
     enabled: true,
   });
 
