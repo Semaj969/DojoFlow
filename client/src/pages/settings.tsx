@@ -115,6 +115,7 @@ export default function Settings() {
           currency: backendSettings.currency || "USD",
           taxRate: backendSettings.taxRate || "",
           invoicePrefix: backendSettings.invoicePrefix || "INV",
+          stripeEnabled: backendSettings.stripeEnabled ?? false,
         },
         security: {
           requirePinForCheckIn: backendSettings.requirePinForCheckIn ?? true,
