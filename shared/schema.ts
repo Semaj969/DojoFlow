@@ -88,6 +88,8 @@ export const students = pgTable("students", {
   pin: varchar("pin", { length: 4 }),
   barcode: varchar("barcode"),
   guardianId: varchar("guardian_id"),
+  currentRankId: varchar("current_rank_id"),
+  programId: varchar("program_id"),
   status: varchar("status").default("active"),
   emergencyContact: varchar("emergency_contact"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -324,6 +326,14 @@ export const studentRelations = relations(students, ({ one, many }) => ({
     fields: [students.guardianId],
     references: [guardians.id],
   }),
+  program: one(programs, {
+    fields: [students.programId],
+    references: [programs.id],
+  }),
+  currentRank: one(ranks, {
+    fields: [students.currentRankId],
+    references: [ranks.id],
+  }),
   ranks: many(studentRanks),
   enrollments: many(enrollments),
   attendance: many(attendance),
@@ -428,6 +438,10 @@ export const insertTenantSettingsSchema = createInsertSchema(tenantSettings).omi
   id: true,
   updatedAt: true,
 });
+export const insertStudentRankSchema = createInsertSchema(studentRanks).omit({
+  id: true,
+  awardedAt: true,
+});
 
 // Types
 export type UpsertUser = typeof users.$inferInsert;
@@ -442,6 +456,7 @@ export type InsertProgram = z.infer<typeof insertProgramSchema>;
 export type Rank = typeof ranks.$inferSelect;
 export type InsertRank = z.infer<typeof insertRankSchema>;
 export type StudentRank = typeof studentRanks.$inferSelect;
+export type InsertStudentRank = z.infer<typeof insertStudentRankSchema>;
 export type Class = typeof classes.$inferSelect;
 export type InsertClass = z.infer<typeof insertClassSchema>;
 export type Enrollment = typeof enrollments.$inferSelect;
