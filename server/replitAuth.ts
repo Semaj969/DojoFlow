@@ -56,6 +56,7 @@ function updateUserSession(
 
 async function upsertUser(
   claims: any,
+  tenantId: string,
 ) {
   await storage.upsertUser({
     id: claims["sub"],
@@ -63,6 +64,7 @@ async function upsertUser(
     firstName: claims["first_name"],
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
+    tenantId,
   });
 }
 
@@ -76,11 +78,18 @@ export async function setupAuth(app: Express) {
 
   const verify: VerifyFunction = async (
     tokens: client.TokenEndpointResponse & client.TokenEndpointResponseHelpers,
-    verified: passport.AuthenticateCallback
+    verified: passport.AuthenticateCallback,
+    req?: any
   ) => {
     const user = {};
     updateUserSession(user, tokens);
-    await upsertUser(tokens.claims());
+    
+    // Extract tenantId from hostname
+    const host = (req?.headers?.["x-forwarded-host"] || req?.headers?.host || "").toString();
+    const subdomain = host.split(".")[0];
+    const tenantId = subdomain && subdomain !== "www" ? subdomain : "default";
+    
+    await upsertUser(tokens.claims(), tenantId);
     verified(null, user);
   };
 

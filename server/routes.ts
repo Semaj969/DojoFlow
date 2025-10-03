@@ -23,7 +23,7 @@ if (!process.env.STRIPE_SECRET_KEY) {
 }
 
 const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: "2024-06-20",
+  apiVersion: "2025-09-30.clover" as any,
 }) : null;
 
 // Helper to get tenant ID from request
@@ -401,12 +401,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           planId: req.body.planId, // Should be provided
           stripeSubscriptionId: subscription.id,
           stripeCustomerId: customerId,
-          currentPeriodStart: new Date(subscription.current_period_start * 1000),
-          currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+          currentPeriodStart: new Date((subscription as any).current_period_start * 1000),
+          currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
         });
         
         const invoice = subscription.latest_invoice as Stripe.Invoice;
-        const paymentIntent = invoice.payment_intent as Stripe.PaymentIntent;
+        const paymentIntent = (invoice as any).payment_intent as Stripe.PaymentIntent;
         
         res.json({
           subscriptionId: subscription.id,

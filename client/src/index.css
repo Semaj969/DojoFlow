@@ -96,7 +96,7 @@
   }
 
   .table-row:hover {
-    @apply bg-muted/50;
+    @apply bg-muted;
   }
 
   .stat-card {
