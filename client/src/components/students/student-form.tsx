@@ -22,11 +22,11 @@ export default function StudentForm({ onSubmit, loading, initialData }: StudentF
     pin: initialData?.pin || "",
     emergencyContact: initialData?.emergencyContact || "",
     guardian: {
-      firstName: "",
-      lastName: "",
-      email: "",
-      phone: "",
-      relation: "",
+      firstName: initialData?.guardianFirstName || "",
+      lastName: initialData?.guardianLastName || "",
+      email: initialData?.guardianEmail || "",
+      phone: initialData?.guardianPhone || "",
+      relation: initialData?.guardianRelation || "",
     },
   });
 

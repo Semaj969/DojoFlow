@@ -16,8 +16,17 @@ import { apiRequest } from "@/lib/queryClient";
 export default function Programs() {
   const [isProgramDialogOpen, setIsProgramDialogOpen] = useState(false);
   const [isRankDialogOpen, setIsRankDialogOpen] = useState(false);
-  const [selectedProgram, setSelectedProgram] = useState<string | null>(null);
+  const [isEditProgramDialogOpen, setIsEditProgramDialogOpen] = useState(false);
+  const [isEnrollmentDialogOpen, setIsEnrollmentDialogOpen] = useState(false);
+  const [selectedProgram, setSelectedProgram] = useState<any>(null);
   const [programData, setProgramData] = useState({
+    name: "",
+    description: "",
+    ageMin: "",
+    ageMax: "",
+    color: "#8B5CF6",
+  });
+  const [editProgramData, setEditProgramData] = useState({
     name: "",
     description: "",
     ageMin: "",
@@ -95,6 +104,31 @@ export default function Programs() {
     },
   });
 
+  const updateProgramMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      return apiRequest('PATCH', `/api/programs/${id}`, {
+        ...data,
+        ageMin: data.ageMin ? parseInt(data.ageMin) : null,
+        ageMax: data.ageMax ? parseInt(data.ageMax) : null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/programs'] });
+      setIsEditProgramDialogOpen(false);
+      toast({
+        title: "Success",
+        description: "Program updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update program",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleAddProgram = (e: React.FormEvent) => {
     e.preventDefault();
     if (!programData.name) {
@@ -119,6 +153,36 @@ export default function Programs() {
       return;
     }
     addRankMutation.mutate(rankData);
+  };
+
+  const handleEditProgram = (program: any) => {
+    setSelectedProgram(program);
+    setEditProgramData({
+      name: program.name,
+      description: program.description || "",
+      ageMin: program.ageMin?.toString() || "",
+      ageMax: program.ageMax?.toString() || "",
+      color: program.color || "#8B5CF6",
+    });
+    setIsEditProgramDialogOpen(true);
+  };
+
+  const handleUpdateProgram = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editProgramData.name) {
+      toast({
+        title: "Error",
+        description: "Program name is required",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateProgramMutation.mutate({ id: selectedProgram.id, data: editProgramData });
+  };
+
+  const handleManageEnrollments = (program: any) => {
+    setSelectedProgram(program);
+    setIsEnrollmentDialogOpen(true);
   };
 
   // Group ranks by program
@@ -311,10 +375,27 @@ export default function Programs() {
                       </div>
                       
                       <div className="flex gap-2 mt-4">
-                        <Button variant="outline" size="sm" className="flex-1">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="flex-1"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditProgram(program);
+                          }}
+                          data-testid={`button-edit-${program.id}`}
+                        >
                           Edit
                         </Button>
-                        <Button variant="outline" size="sm">
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleManageEnrollments(program);
+                          }}
+                          data-testid={`button-manage-students-${program.id}`}
+                        >
                           <Users className="h-4 w-4" />
                         </Button>
                       </div>
@@ -498,6 +579,123 @@ export default function Programs() {
             })}
           </div>
         </div>
+
+        {/* Edit Program Dialog */}
+        <Dialog open={isEditProgramDialogOpen} onOpenChange={setIsEditProgramDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Program</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleUpdateProgram} className="space-y-4">
+              <div>
+                <Label htmlFor="editName">Program Name *</Label>
+                <Input
+                  id="editName"
+                  value={editProgramData.name}
+                  onChange={(e) => setEditProgramData({ ...editProgramData, name: e.target.value })}
+                  placeholder="e.g., BJJ Adults"
+                  required
+                  data-testid="input-edit-program-name"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="editDescription">Description</Label>
+                <Textarea
+                  id="editDescription"
+                  value={editProgramData.description}
+                  onChange={(e) => setEditProgramData({ ...editProgramData, description: e.target.value })}
+                  placeholder="Program description..."
+                  data-testid="input-edit-program-description"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="editAgeMin">Minimum Age</Label>
+                  <Input
+                    id="editAgeMin"
+                    type="number"
+                    min="0"
+                    value={editProgramData.ageMin}
+                    onChange={(e) => setEditProgramData({ ...editProgramData, ageMin: e.target.value })}
+                    placeholder="e.g., 18"
+                    data-testid="input-edit-age-min"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="editAgeMax">Maximum Age</Label>
+                  <Input
+                    id="editAgeMax"
+                    type="number"
+                    min="0"
+                    value={editProgramData.ageMax}
+                    onChange={(e) => setEditProgramData({ ...editProgramData, ageMax: e.target.value })}
+                    placeholder="e.g., 65"
+                    data-testid="input-edit-age-max"
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <Label htmlFor="editColor">Program Color</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="editColor"
+                    type="color"
+                    value={editProgramData.color}
+                    onChange={(e) => setEditProgramData({ ...editProgramData, color: e.target.value })}
+                    className="w-20 h-10"
+                    data-testid="input-edit-program-color"
+                  />
+                  <span className="text-sm text-muted-foreground">Used for visual identification</span>
+                </div>
+              </div>
+              
+              <div className="flex justify-end gap-2 pt-4">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setIsEditProgramDialogOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={updateProgramMutation.isPending}
+                  data-testid="button-update-program"
+                >
+                  {updateProgramMutation.isPending ? 'Updating...' : 'Update Program'}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Enrollment Management Dialog */}
+        <Dialog open={isEnrollmentDialogOpen} onOpenChange={setIsEnrollmentDialogOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>
+                Manage Students - {selectedProgram?.name}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="text-sm text-muted-foreground mb-4">
+              <p>To add students to programs:</p>
+              <ol className="list-decimal list-inside mt-2 space-y-1">
+                <li>Go to <strong>Students</strong> page</li>
+                <li>Click on a student's actions menu (three dots)</li>
+                <li>Select <strong>"Promote/Assign Belt"</strong></li>
+                <li>Choose a rank from this program to enroll the student</li>
+              </ol>
+            </div>
+            <div className="mt-4">
+              <Button onClick={() => setIsEnrollmentDialogOpen(false)}>
+                Got it
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </main>
     </div>
   );
