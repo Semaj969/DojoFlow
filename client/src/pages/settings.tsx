@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,9 +29,20 @@ import {
 
 export default function Settings() {
   const [activeTab, setActiveTab] = useState("general");
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: currentUser } = useQuery({
+    queryKey: ["/api/auth/user"],
+  });
+
+  const { data: backendSettings, isLoading } = useQuery({
+    queryKey: ["/api/settings"],
+  });
+
   const [settings, setSettings] = useState({
     general: {
-      schoolName: "Elite BJJ Academy",
+      schoolName: "",
       address: "",
       phone: "",
       email: "",
@@ -45,7 +56,6 @@ export default function Settings() {
       promotionNotifications: true,
     },
     billing: {
-      stripeEnabled: false,
       currency: "USD",
       taxRate: "",
       invoicePrefix: "INV",
@@ -53,26 +63,77 @@ export default function Settings() {
     security: {
       requirePinForCheckIn: true,
       allowBarcodeCheckIn: true,
-      sessionTimeout: "24",
-      dataRetention: "7",
+      sessionTimeout: 24,
+      dataRetention: 7,
     }
   });
 
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-
-  const { data: currentUser } = useQuery({
-    queryKey: ["/api/auth/user"],
-  });
+  useEffect(() => {
+    if (backendSettings) {
+      setSettings({
+        general: {
+          schoolName: backendSettings.schoolName || "",
+          address: backendSettings.address || "",
+          phone: backendSettings.phone || "",
+          email: backendSettings.email || "",
+          website: backendSettings.website || "",
+          timezone: backendSettings.timezone || "America/New_York",
+        },
+        notifications: {
+          emailNotifications: backendSettings.emailNotifications ?? true,
+          smsNotifications: backendSettings.smsNotifications ?? false,
+          reminderNotifications: backendSettings.reminderNotifications ?? true,
+          promotionNotifications: backendSettings.promotionNotifications ?? true,
+        },
+        billing: {
+          currency: backendSettings.currency || "USD",
+          taxRate: backendSettings.taxRate || "",
+          invoicePrefix: backendSettings.invoicePrefix || "INV",
+        },
+        security: {
+          requirePinForCheckIn: backendSettings.requirePinForCheckIn ?? true,
+          allowBarcodeCheckIn: backendSettings.allowBarcodeCheckIn ?? true,
+          sessionTimeout: backendSettings.sessionTimeout || 24,
+          dataRetention: backendSettings.dataRetention || 7,
+        }
+      });
+    }
+  }, [backendSettings]);
 
   const saveSettingsMutation = useMutation({
     mutationFn: async (settingsData: any) => {
-      // In a real implementation, this would save to the backend
-      console.log("Saving settings:", settingsData);
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API call
-      return settingsData;
+      const flatSettings = {
+        schoolName: settingsData.general.schoolName,
+        address: settingsData.general.address,
+        phone: settingsData.general.phone,
+        email: settingsData.general.email,
+        website: settingsData.general.website,
+        timezone: settingsData.general.timezone,
+        emailNotifications: settingsData.notifications.emailNotifications,
+        smsNotifications: settingsData.notifications.smsNotifications,
+        reminderNotifications: settingsData.notifications.reminderNotifications,
+        promotionNotifications: settingsData.notifications.promotionNotifications,
+        currency: settingsData.billing.currency,
+        taxRate: settingsData.billing.taxRate,
+        invoicePrefix: settingsData.billing.invoicePrefix,
+        requirePinForCheckIn: settingsData.security.requirePinForCheckIn,
+        allowBarcodeCheckIn: settingsData.security.allowBarcodeCheckIn,
+        sessionTimeout: Number(settingsData.security.sessionTimeout),
+        dataRetention: Number(settingsData.security.dataRetention),
+      };
+      
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(flatSettings),
+      });
+      
+      if (!res.ok) throw new Error('Failed to save settings');
+      return res.json();
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/settings'] });
       toast({
         title: "Success",
         description: "Settings saved successfully",

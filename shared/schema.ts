@@ -49,6 +49,30 @@ export const tenants = pgTable("tenants", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Tenant Settings
+export const tenantSettings = pgTable("tenant_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().unique(),
+  schoolName: varchar("school_name"),
+  address: text("address"),
+  phone: varchar("phone"),
+  email: varchar("email"),
+  website: varchar("website"),
+  timezone: varchar("timezone").default("America/New_York"),
+  emailNotifications: boolean("email_notifications").default(true),
+  smsNotifications: boolean("sms_notifications").default(false),
+  reminderNotifications: boolean("reminder_notifications").default(true),
+  promotionNotifications: boolean("promotion_notifications").default(true),
+  currency: varchar("currency").default("USD"),
+  taxRate: varchar("tax_rate"),
+  invoicePrefix: varchar("invoice_prefix").default("INV"),
+  requirePinForCheckIn: boolean("require_pin_for_check_in").default(true),
+  allowBarcodeCheckIn: boolean("allow_barcode_check_in").default(true),
+  sessionTimeout: integer("session_timeout").default(24),
+  dataRetention: integer("data_retention").default(7),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Students
 export const students = pgTable("students", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -397,6 +421,10 @@ export const insertAnnouncementSchema = createInsertSchema(announcements).omit({
   id: true,
   createdAt: true,
 });
+export const insertTenantSettingsSchema = createInsertSchema(tenantSettings).omit({
+  id: true,
+  updatedAt: true,
+});
 
 // Types
 export type UpsertUser = typeof users.$inferInsert;
@@ -431,3 +459,5 @@ export type InsertMedia = z.infer<typeof insertMediaSchema>;
 export type Announcement = typeof announcements.$inferSelect;
 export type InsertAnnouncement = z.infer<typeof insertAnnouncementSchema>;
 export type Prospect = typeof prospects.$inferSelect;
+export type TenantSettings = typeof tenantSettings.$inferSelect;
+export type InsertTenantSettings = z.infer<typeof insertTenantSettingsSchema>;

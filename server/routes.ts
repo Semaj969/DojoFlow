@@ -14,6 +14,7 @@ import {
   insertEventSchema,
   insertRegistrationSchema,
   insertAnnouncementSchema,
+  insertTenantSettingsSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import Stripe from "stripe";
@@ -530,6 +531,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating announcement:", error);
       res.status(500).json({ message: "Failed to create announcement" });
+    }
+  });
+
+  // Settings routes
+  app.get('/api/settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const settings = await storage.getTenantSettings(tenantId);
+      res.json(settings || {});
+    } catch (error) {
+      console.error("Error fetching settings:", error);
+      res.status(500).json({ message: "Failed to fetch settings" });
+    }
+  });
+
+  app.post('/api/settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const settingsData = insertTenantSettingsSchema.parse({ ...req.body, tenantId });
+      const settings = await storage.upsertTenantSettings(settingsData);
+      res.json(settings);
+    } catch (error) {
+      console.error("Error saving settings:", error);
+      res.status(500).json({ message: "Failed to save settings" });
     }
   });
 

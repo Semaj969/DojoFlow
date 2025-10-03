@@ -1,6 +1,7 @@
 import {
   users,
   tenants,
+  tenantSettings,
   students,
   guardians,
   programs,
@@ -20,6 +21,8 @@ import {
   type User,
   type UpsertUser,
   type Tenant,
+  type TenantSettings,
+  type InsertTenantSettings,
   type Student,
   type InsertStudent,
   type Guardian,
@@ -125,6 +128,10 @@ export interface IStorage {
   // Announcement operations
   getAnnouncements(tenantId: string, limit?: number): Promise<Announcement[]>;
   createAnnouncement(announcement: InsertAnnouncement): Promise<Announcement>;
+  
+  // Settings operations
+  getTenantSettings(tenantId: string): Promise<TenantSettings | undefined>;
+  upsertTenantSettings(settings: InsertTenantSettings): Promise<TenantSettings>;
   
   // Dashboard analytics
   getDashboardStats(tenantId: string): Promise<{
@@ -496,6 +503,30 @@ export class DatabaseStorage implements IStorage {
   async createAnnouncement(announcement: InsertAnnouncement): Promise<Announcement> {
     const [newAnnouncement] = await db.insert(announcements).values(announcement).returning();
     return newAnnouncement;
+  }
+  
+  // Settings operations
+  async getTenantSettings(tenantId: string): Promise<TenantSettings | undefined> {
+    const [settings] = await db
+      .select()
+      .from(tenantSettings)
+      .where(eq(tenantSettings.tenantId, tenantId));
+    return settings;
+  }
+  
+  async upsertTenantSettings(settingsData: InsertTenantSettings): Promise<TenantSettings> {
+    const [settings] = await db
+      .insert(tenantSettings)
+      .values(settingsData)
+      .onConflictDoUpdate({
+        target: tenantSettings.tenantId,
+        set: {
+          ...settingsData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return settings;
   }
   
   // Dashboard analytics
