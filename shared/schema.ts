@@ -27,6 +27,9 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)],
 );
 
+// Roles for user access control
+export const userRoleEnum = pgEnum("user_role", ["owner", "admin", "instructor", "front_desk"]);
+
 // User storage table for staff/admin users
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -34,7 +37,7 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  role: varchar("role").default("instructor"),
+  role: userRoleEnum("role").default("instructor"),
   tenantId: varchar("tenant_id").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

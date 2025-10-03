@@ -1,0 +1,125 @@
+# Martial Arts School Management SaaS
+
+## Overview
+Production-ready, multi-tenant B2B SaaS web application for martial arts schools with comprehensive management features including student tracking, class scheduling, kiosk check-in, membership billing, events, programs/ranks, media library, and announcements.
+
+## Recent Changes
+- **2025-10-03**: Implemented comprehensive role-based access control (RBAC) with Owner, Admin, Instructor, and Front Desk roles
+- **2025-10-03**: Added tenant settings management with database persistence
+- **2025-10-03**: Applied permission middleware to all API routes
+
+## Architecture
+### Tech Stack
+- **Frontend**: React + Vite + Wouter + TanStack Query + shadcn/ui + Tailwind CSS
+- **Backend**: Express.js + TypeScript
+- **Database**: PostgreSQL with Drizzle ORM
+- **Authentication**: Replit OIDC Auth
+- **Payments**: Stripe (API keys required for billing features)
+
+### Multi-Tenancy
+- Tenant isolation enforced at storage layer
+- All database operations scoped by tenantId
+- Users belong to a single tenant (stored in users table)
+
+### Role-Based Access Control (RBAC)
+#### Roles (Hierarchy: Owner > Admin > Instructor > Front Desk)
+- **Owner**: Full system access including settings and user management
+- **Admin**: All management features except system settings
+- **Instructor**: Class management, attendance, student viewing
+- **Front Desk**: Basic operations like check-in and viewing
+
+#### Permissions by Role
+```typescript
+Owner: All permissions
+Admin: manageStudents, viewStudents, managePrograms, viewPrograms, manageClasses, viewClasses, viewAttendance, manageMemberships, viewMemberships, manageBilling, manageEvents, viewEvents, manageAnnouncements, viewAnnouncements, viewBasicReports, viewUsers, manageUsers
+Instructor: viewStudents, viewPrograms, manageClasses, viewClasses, viewAttendance, viewEvents, viewAnnouncements
+Front Desk: viewStudents, viewClasses, viewAttendance, viewEvents, viewAnnouncements
+```
+
+#### Protected Routes
+All API routes protected with `requirePermission` middleware:
+- Students: viewStudents/manageStudents
+- Programs/Ranks: viewPrograms/managePrograms
+- Classes: viewClasses/manageClasses
+- Attendance: viewAttendance
+- Memberships: viewMemberships/manageMemberships
+- Billing: manageBilling
+- Events: viewEvents/manageEvents
+- Announcements: viewAnnouncements/manageAnnouncements
+- Dashboard: viewBasicReports
+- Users: viewUsers/manageUsers
+- Settings: viewSettings/manageSettings
+
+### Database Schema
+**Core Tables**:
+- `users` - User accounts with role and tenantId
+- `students` - Student profiles with guardian info
+- `programs` - Martial arts programs (e.g., Karate, BJJ)
+- `ranks` - Belt/rank system per program
+- `classes` - Class schedules
+- `enrollments` - Student class enrollments
+- `attendance` - Check-in records
+- `membership_plans` - Subscription plans with Stripe integration
+- `events` - School events
+- `registrations` - Event registrations
+- `announcements` - School announcements
+- `tenant_settings` - Per-tenant configuration (JSONB fields)
+
+## Key Features
+### Implemented
+1. **Student Management**: CRUD with pagination, guardian info, emergency contacts
+2. **Programs & Ranks**: Belt progression system with promotion tracking
+3. **Class Scheduling**: Recurring classes with enrollment management
+4. **Kiosk Check-in**: QR code and PIN-based attendance (no auth required on kiosk endpoint)
+5. **Dashboard Analytics**: Real-time stats (students, attendance, revenue)
+6. **Membership Plans**: Stripe-integrated subscription plans
+7. **Events**: Event creation and registration
+8. **Announcements**: School-wide announcements
+9. **User Management**: View users and update roles (admin-only)
+10. **Tenant Settings**: Customizable school settings with database persistence
+
+### Stripe Integration
+- Subscription creation via Stripe API
+- Webhook handler for payment events (subscription updates, invoice payments)
+- Requires STRIPE_SECRET_KEY and VITE_STRIPE_PUBLIC_KEY env vars
+
+### Authentication Flow
+1. Users authenticate via Replit OIDC
+2. First login creates user record with 'owner' role
+3. Subsequent logins fetch existing user + tenant
+4. All API requests validate authentication + permissions
+
+## File Structure
+- `server/routes.ts` - API endpoints with RBAC protection
+- `server/storage.ts` - Data access layer with tenant isolation
+- `server/rbac.ts` - Permission middleware and role definitions
+- `server/replitAuth.ts` - OIDC authentication setup
+- `shared/schema.ts` - Database schema and Zod validation
+- `client/src/pages/` - Frontend pages (dashboard, students, classes, etc.)
+- `client/src/components/ui/` - shadcn UI components
+
+## Development Guidelines
+- Always use storage interface for CRUD operations (tenant-scoped)
+- Validate request bodies with Zod schemas
+- Apply `requirePermission` middleware to all authenticated routes
+- Use TanStack Query for data fetching with proper cache invalidation
+- Add `data-testid` attributes for testing
+- Follow existing code patterns and conventions
+
+## Testing
+- Kiosk check-in endpoint (`/api/attendance/checkin`) is unauthenticated by design
+- All other endpoints require authentication + appropriate permissions
+- Stripe webhook endpoint bypasses auth but validates signatures
+
+## Environment Variables
+Required:
+- `DATABASE_URL` - PostgreSQL connection string
+- `SESSION_SECRET` - Session encryption key
+- `STRIPE_SECRET_KEY` - Stripe API key (for billing)
+- `VITE_STRIPE_PUBLIC_KEY` - Stripe publishable key (frontend)
+
+## Deployment Notes
+- Application runs on port 5000
+- Frontend and backend served from same Express server
+- Database migrations handled by Drizzle: `npm run db:push`
+- Multi-tenant data isolation enforced at application layer

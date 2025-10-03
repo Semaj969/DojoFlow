@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { requirePermission, requireRole, getCurrentUserRole } from "./rbac";
 import {
   insertStudentSchema,
   insertGuardianSchema,
@@ -15,9 +16,12 @@ import {
   insertRegistrationSchema,
   insertAnnouncementSchema,
   insertTenantSettingsSchema,
+  users,
 } from "@shared/schema";
 import { z } from "zod";
 import Stripe from "stripe";
+import { eq, and } from "drizzle-orm";
+import { db } from "./db";
 
 if (!process.env.STRIPE_SECRET_KEY) {
   console.warn('STRIPE_SECRET_KEY not found. Billing features will be disabled.');
@@ -69,7 +73,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Dashboard analytics
-  app.get('/api/dashboard/stats', isAuthenticated, async (req: any, res) => {
+  app.get('/api/dashboard/stats', isAuthenticated, requirePermission('viewBasicReports'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const stats = await storage.getDashboardStats(tenantId);
@@ -81,7 +85,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Student routes
-  app.get('/api/students', isAuthenticated, async (req: any, res) => {
+  app.get('/api/students', isAuthenticated, requirePermission('viewStudents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const page = parseInt(req.query.page as string) || 1;
@@ -96,7 +100,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/students', isAuthenticated, async (req: any, res) => {
+  app.post('/api/students', isAuthenticated, requirePermission('manageStudents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const studentData = insertStudentSchema.parse({ ...req.body, tenantId });
@@ -126,7 +130,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/students/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/students/:id', isAuthenticated, requirePermission('viewStudents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const student = await storage.getStudent(tenantId, req.params.id);
@@ -140,7 +144,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/students/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/students/:id', isAuthenticated, requirePermission('manageStudents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const updates = insertStudentSchema.partial().parse(req.body);
@@ -152,7 +156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/students/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/students/:id', isAuthenticated, requirePermission('manageStudents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       await storage.deleteStudent(tenantId, req.params.id);
@@ -164,7 +168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Program routes
-  app.get('/api/programs', isAuthenticated, async (req: any, res) => {
+  app.get('/api/programs', isAuthenticated, requirePermission('viewPrograms'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const programs = await storage.getPrograms(tenantId);
@@ -175,7 +179,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/programs', isAuthenticated, async (req: any, res) => {
+  app.post('/api/programs', isAuthenticated, requirePermission('managePrograms'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const programData = insertProgramSchema.parse({ ...req.body, tenantId });
@@ -188,7 +192,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Rank routes
-  app.get('/api/ranks', isAuthenticated, async (req: any, res) => {
+  app.get('/api/ranks', isAuthenticated, requirePermission('viewPrograms'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const programId = req.query.programId as string;
@@ -200,7 +204,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/ranks', isAuthenticated, async (req: any, res) => {
+  app.post('/api/ranks', isAuthenticated, requirePermission('managePrograms'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const rankData = insertRankSchema.parse({ ...req.body, tenantId });
@@ -212,7 +216,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/students/:studentId/promote', isAuthenticated, async (req: any, res) => {
+  app.post('/api/students/:studentId/promote', isAuthenticated, requirePermission('managePrograms'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const userId = req.user.claims.sub;
@@ -227,7 +231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Class routes
-  app.get('/api/classes', isAuthenticated, async (req: any, res) => {
+  app.get('/api/classes', isAuthenticated, requirePermission('viewClasses'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const startDate = req.query.from ? new Date(req.query.from as string) : undefined;
@@ -241,7 +245,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/classes', isAuthenticated, async (req: any, res) => {
+  app.post('/api/classes', isAuthenticated, requirePermission('manageClasses'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const classData = insertClassSchema.parse({ ...req.body, tenantId });
@@ -253,7 +257,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/classes/:classId/enroll', isAuthenticated, async (req: any, res) => {
+  app.post('/api/classes/:classId/enroll', isAuthenticated, requirePermission('manageClasses'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const { studentId } = req.body;
@@ -272,7 +276,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/classes/:classId/enrollments', isAuthenticated, async (req: any, res) => {
+  app.get('/api/classes/:classId/enrollments', isAuthenticated, requirePermission('viewClasses'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const enrollments = await storage.getClassEnrollments(tenantId, req.params.classId);
@@ -330,7 +334,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/classes/:classId/attendance', isAuthenticated, async (req: any, res) => {
+  app.get('/api/classes/:classId/attendance', isAuthenticated, requirePermission('viewAttendance'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const attendance = await storage.getClassAttendance(tenantId, req.params.classId);
@@ -342,7 +346,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Membership plan routes
-  app.get('/api/membership-plans', isAuthenticated, async (req: any, res) => {
+  app.get('/api/membership-plans', isAuthenticated, requirePermission('viewMemberships'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const plans = await storage.getMembershipPlans(tenantId);
@@ -353,7 +357,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/membership-plans', isAuthenticated, async (req: any, res) => {
+  app.post('/api/membership-plans', isAuthenticated, requirePermission('manageMemberships'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const planData = insertMembershipPlanSchema.parse({ ...req.body, tenantId });
@@ -367,7 +371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Stripe billing routes
   if (stripe) {
-    app.post('/api/billing/create-subscription', isAuthenticated, async (req: any, res) => {
+    app.post('/api/billing/create-subscription', isAuthenticated, requirePermission('manageBilling'), async (req: any, res) => {
       try {
         const tenantId = await getUserTenant(req);
         const { studentId, priceId } = req.body;
@@ -455,7 +459,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
 
   // Event routes
-  app.get('/api/events', isAuthenticated, async (req: any, res) => {
+  app.get('/api/events', isAuthenticated, requirePermission('viewEvents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const upcoming = req.query.upcoming === 'true';
@@ -467,7 +471,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/events', isAuthenticated, async (req: any, res) => {
+  app.post('/api/events', isAuthenticated, requirePermission('manageEvents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const eventData = insertEventSchema.parse({ ...req.body, tenantId });
@@ -479,7 +483,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/events/:eventId/register', isAuthenticated, async (req: any, res) => {
+  app.post('/api/events/:eventId/register', isAuthenticated, requirePermission('viewEvents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const { studentId } = req.body;
@@ -499,7 +503,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Announcement routes
-  app.get('/api/announcements', isAuthenticated, async (req: any, res) => {
+  app.get('/api/announcements', isAuthenticated, requirePermission('viewAnnouncements'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const limit = parseInt(req.query.limit as string) || 20;
@@ -511,7 +515,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/announcements', isAuthenticated, async (req: any, res) => {
+  app.post('/api/announcements', isAuthenticated, requirePermission('manageAnnouncements'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const userId = req.user.claims.sub;
@@ -534,8 +538,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User management routes
+  app.get('/api/users', isAuthenticated, requirePermission('viewUsers'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const allUsers = await db.select().from(users).where(eq(users.tenantId, tenantId));
+      res.json(allUsers);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.patch('/api/users/:userId/role', isAuthenticated, requirePermission('manageUsers'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const { userId } = req.params;
+      const { role } = req.body;
+      
+      if (!['owner', 'admin', 'instructor', 'front_desk'].includes(role)) {
+        return res.status(400).json({ message: "Invalid role" });
+      }
+      
+      const [updatedUser] = await db
+        .update(users)
+        .set({ role, updatedAt: new Date() })
+        .where(and(eq(users.id, userId), eq(users.tenantId, tenantId)))
+        .returning();
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      res.json(updatedUser);
+    } catch (error) {
+      console.error("Error updating user role:", error);
+      res.status(500).json({ message: "Failed to update user role" });
+    }
+  });
+
   // Settings routes
-  app.get('/api/settings', isAuthenticated, async (req: any, res) => {
+  app.get('/api/settings', isAuthenticated, requirePermission('viewSettings'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const settings = await storage.getTenantSettings(tenantId);
@@ -546,7 +589,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/settings', isAuthenticated, async (req: any, res) => {
+  app.post('/api/settings', isAuthenticated, requirePermission('manageSettings'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const settingsData = insertTenantSettingsSchema.parse({ ...req.body, tenantId });
