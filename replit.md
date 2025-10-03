@@ -4,6 +4,9 @@
 Production-ready, multi-tenant B2B SaaS web application for martial arts schools with comprehensive management features including student tracking, class scheduling, kiosk check-in, membership billing, events, programs/ranks, media library, and announcements.
 
 ## Recent Changes
+- **2025-10-03**: Implemented full user management UI in Settings > Users tab with role editing for owners/admins
+- **2025-10-03**: Updated instructor permissions to view everything except billing (added viewMemberships, viewReports)
+- **2025-10-03**: Removed front_desk from viewBilling permission (now only owner/admin can view billing)
 - **2025-10-03**: Added sample data generation feature in Settings > Testing tab for easy UI testing
 - **2025-10-03**: Fixed authentication bugs: owner role assignment for first/no-owner users, email conflict handling
 - **2025-10-03**: Enhanced attendance system with student names display and AttendanceDialog for bulk marking
@@ -36,10 +39,13 @@ Production-ready, multi-tenant B2B SaaS web application for martial arts schools
 
 #### Permissions by Role
 ```typescript
-Owner: All permissions
-Admin: manageStudents, viewStudents, managePrograms, viewPrograms, manageClasses, viewClasses, viewAttendance, manageMemberships, viewMemberships, manageBilling, manageEvents, viewEvents, manageAnnouncements, viewAnnouncements, viewBasicReports, viewUsers, manageUsers
-Instructor: viewStudents, viewPrograms, manageClasses, viewClasses, viewAttendance, viewEvents, viewAnnouncements
-Front Desk: viewStudents, viewClasses, viewAttendance, viewEvents, viewAnnouncements
+Owner: All permissions (full system access)
+Admin: manageStudents, viewStudents, managePrograms, viewPrograms, manageClasses, viewClasses, viewAttendance, manageMemberships, viewMemberships, manageBilling, viewBilling, manageEvents, viewEvents, manageAnnouncements, viewAnnouncements, viewReports, viewBasicReports, viewUsers, manageUsers
+Instructor: viewStudents, viewPrograms, manageClasses, viewClasses, viewAttendance, viewMemberships, viewEvents, viewAnnouncements, viewReports, viewBasicReports, viewUsers
+  - Can view everything EXCEPT billing (no viewBilling or manageBilling)
+  - Can view user list but cannot manage user roles
+Front Desk: viewStudents, viewClasses, viewAttendance, viewMemberships, viewEvents, viewAnnouncements
+  - Basic operations: check-in, viewing students and classes
 ```
 
 #### Protected Routes
@@ -49,11 +55,11 @@ All API routes protected with `requirePermission` middleware:
 - Classes: viewClasses/manageClasses
 - Attendance: viewAttendance
 - Memberships: viewMemberships/manageMemberships
-- Billing: manageBilling
+- Billing: viewBilling/manageBilling (instructors CANNOT access)
 - Events: viewEvents/manageEvents
 - Announcements: viewAnnouncements/manageAnnouncements
-- Dashboard: viewBasicReports
-- Users: viewUsers/manageUsers
+- Dashboard: viewBasicReports/viewReports
+- Users: viewUsers (view list) / manageUsers (change roles)
 - Settings: viewSettings/manageSettings
 
 ### Database Schema
@@ -73,7 +79,7 @@ All API routes protected with `requirePermission` middleware:
 
 ## Key Features
 ### Implemented
-1. **Student Management**: CRUD with pagination, guardian info, emergency contacts
+1. **Student Management**: CRUD with pagination, guardian info, emergency contacts, CSV import
 2. **Programs & Ranks**: Belt progression system with promotion tracking
 3. **Class Scheduling**: Recurring classes with enrollment management
 4. **Kiosk Check-in**: QR code and PIN-based attendance (no auth required on kiosk endpoint)
@@ -83,8 +89,13 @@ All API routes protected with `requirePermission` middleware:
 8. **Customizable Branding**: Gym name customization in settings, displayed in sidebar navigation
 9. **Events**: Event creation and registration
 10. **Announcements**: School-wide announcements
-11. **User Management**: View users and update roles (admin-only)
+11. **User Management**: Full user list with role management (Settings > Users tab)
+    - Owners/Admins: Can view and change user roles
+    - Instructors: Can view user list (read-only)
+    - Role dropdown with 4 options: Owner, Admin, Instructor, Front Desk
+    - Permission levels info box explaining capabilities
 12. **Tenant Settings**: Customizable school settings with database persistence
+13. **Sample Data Generator**: One-click test data creation (30 students, 2 programs, 14 classes)
 
 ### AI-Powered Suggestions
 The application integrates OpenAI GPT-5 for intelligent business recommendations:
