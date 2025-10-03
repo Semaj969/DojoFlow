@@ -732,6 +732,171 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Sample data generation endpoint (for testing/demo purposes)
+  app.post('/api/admin/generate-sample-data', isAuthenticated, requirePermission('manageSettings'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const user = req.user;
+      
+      console.log("Generating sample data for tenant:", tenantId);
+      
+      // Create programs
+      const karateProgram = await storage.createProgram({
+        tenantId,
+        name: "Karate",
+        description: "Traditional Japanese martial art focusing on strikes, kicks, and kata",
+        color: "#E53E3E",
+      });
+      
+      const bjjProgram = await storage.createProgram({
+        tenantId,
+        name: "Brazilian Jiu-Jitsu",
+        description: "Ground fighting and grappling techniques",
+        color: "#3182CE",
+      });
+
+      // Create ranks for Karate
+      const karateRanks = await Promise.all([
+        storage.createRank({ tenantId, programId: karateProgram.id, name: "White Belt", color: "#FFFFFF", order: 1 }),
+        storage.createRank({ tenantId, programId: karateProgram.id, name: "Yellow Belt", color: "#FFEB3B", order: 2 }),
+        storage.createRank({ tenantId, programId: karateProgram.id, name: "Orange Belt", color: "#FF9800", order: 3 }),
+        storage.createRank({ tenantId, programId: karateProgram.id, name: "Green Belt", color: "#4CAF50", order: 4 }),
+        storage.createRank({ tenantId, programId: karateProgram.id, name: "Blue Belt", color: "#2196F3", order: 5 }),
+        storage.createRank({ tenantId, programId: karateProgram.id, name: "Purple Belt", color: "#9C27B0", order: 6 }),
+        storage.createRank({ tenantId, programId: karateProgram.id, name: "Brown Belt", color: "#795548", order: 7 }),
+        storage.createRank({ tenantId, programId: karateProgram.id, name: "Black Belt", color: "#000000", order: 8 }),
+      ]);
+
+      // Create ranks for BJJ
+      const bjjRanks = await Promise.all([
+        storage.createRank({ tenantId, programId: bjjProgram.id, name: "White Belt", color: "#FFFFFF", order: 1 }),
+        storage.createRank({ tenantId, programId: bjjProgram.id, name: "Blue Belt", color: "#2196F3", order: 2 }),
+        storage.createRank({ tenantId, programId: bjjProgram.id, name: "Purple Belt", color: "#9C27B0", order: 3 }),
+        storage.createRank({ tenantId, programId: bjjProgram.id, name: "Brown Belt", color: "#795548", order: 4 }),
+        storage.createRank({ tenantId, programId: bjjProgram.id, name: "Black Belt", color: "#000000", order: 5 }),
+      ]);
+
+      // Create sample students
+      const firstNames = ["Alex", "Jordan", "Taylor", "Morgan", "Casey", "Riley", "Jamie", "Avery", "Quinn", "Sage", "Dakota", "Rowan", "Blake", "Cameron", "Skylar"];
+      const lastNames = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez", "Anderson", "Lee", "Kim", "Chen", "Patel"];
+      
+      const students = [];
+      for (let i = 0; i < 30; i++) {
+        const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
+        const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
+        const pin = String(1000 + i).padStart(4, '0');
+        const barcode = `STU${String(i + 1).padStart(5, '0')}`;
+        
+        // Randomly assign to a program and rank
+        const program = Math.random() > 0.5 ? karateProgram : bjjProgram;
+        const programRanks = program.id === karateProgram.id ? karateRanks : bjjRanks;
+        const rankIndex = Math.floor(Math.random() * Math.min(4, programRanks.length)); // Most students at lower ranks
+        const currentRank = programRanks[rankIndex];
+        
+        const student = await storage.createStudent({
+          tenantId,
+          firstName,
+          lastName,
+          pin,
+          barcode,
+          programId: program.id,
+          currentRankId: currentRank.id,
+          email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`,
+          phone: `(555) ${String(Math.floor(Math.random() * 900) + 100)}-${String(Math.floor(Math.random() * 9000) + 1000)}`,
+          emergencyContact: `${firstName} ${lastName} Sr. - (555) ${String(Math.floor(Math.random() * 900) + 100)}-${String(Math.floor(Math.random() * 9000) + 1000)}`,
+          dateOfBirth: `${2010 + Math.floor(Math.random() * 10)}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}-${String(Math.floor(Math.random() * 28) + 1).padStart(2, '0')}`,
+        });
+        
+        students.push(student);
+      }
+
+      // Create classes for this week
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const classes = [];
+      
+      for (let day = 0; day < 7; day++) {
+        const classDate = new Date(today);
+        classDate.setDate(today.getDate() + day);
+        
+        // Morning Karate class
+        const morningStart = new Date(classDate);
+        morningStart.setHours(9, 0, 0, 0);
+        const morningEnd = new Date(classDate);
+        morningEnd.setHours(10, 30, 0, 0);
+        
+        const morningClass = await storage.createClass({
+          tenantId,
+          programId: karateProgram.id,
+          name: "Morning Karate",
+          description: "Beginner to intermediate karate training",
+          startTime: morningStart,
+          endTime: morningEnd,
+          location: "Main Dojo",
+          capacity: 20,
+        });
+        classes.push(morningClass);
+        
+        // Evening BJJ class
+        const eveningStart = new Date(classDate);
+        eveningStart.setHours(18, 0, 0, 0);
+        const eveningEnd = new Date(classDate);
+        eveningEnd.setHours(19, 30, 0, 0);
+        
+        const eveningClass = await storage.createClass({
+          tenantId,
+          programId: bjjProgram.id,
+          name: "Evening BJJ",
+          description: "Brazilian Jiu-Jitsu fundamentals and sparring",
+          startTime: eveningStart,
+          endTime: eveningEnd,
+          location: "Mat Room",
+          capacity: 15,
+        });
+        classes.push(eveningClass);
+      }
+
+      // Enroll students in classes and add some attendance
+      for (const student of students.slice(0, 20)) { // Enroll first 20 students
+        for (const cls of classes) {
+          if ((student.programId === karateProgram.id && cls.programId === karateProgram.id) ||
+              (student.programId === bjjProgram.id && cls.programId === bjjProgram.id)) {
+            
+            await storage.enrollStudent({
+              tenantId,
+              classId: cls.id,
+              studentId: student.id,
+              status: "enrolled",
+            });
+
+            // Add attendance for past classes (70% attendance rate)
+            if (new Date(cls.startTime) < now && Math.random() > 0.3) {
+              await storage.checkInStudent({
+                tenantId,
+                classId: cls.id,
+                studentId: student.id,
+                method: "kiosk",
+              });
+            }
+          }
+        }
+      }
+
+      res.json({ 
+        message: "Sample data generated successfully",
+        data: {
+          programs: 2,
+          ranks: karateRanks.length + bjjRanks.length,
+          students: students.length,
+          classes: classes.length,
+        }
+      });
+    } catch (error) {
+      console.error("Error generating sample data:", error);
+      res.status(500).json({ message: "Failed to generate sample data" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -162,6 +162,34 @@ export default function Settings() {
     }));
   };
 
+  const generateSampleDataMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/generate-sample-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to generate sample data");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/classes"] });
+      toast({
+        title: "Sample Data Generated",
+        description: `Created ${data.data.students} students, ${data.data.programs} programs, ${data.data.ranks} ranks, and ${data.data.classes} classes`,
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to generate sample data",
+        variant: "destructive",
+      });
+    },
+  });
+
   const tabs = [
     { id: "general", label: "General", icon: Building },
     { id: "notifications", label: "Notifications", icon: Bell },
@@ -169,6 +197,7 @@ export default function Settings() {
     { id: "security", label: "Security", icon: Shield },
     { id: "users", label: "Users", icon: Users },
     { id: "integrations", label: "Integrations", icon: Database },
+    { id: "testing", label: "Testing", icon: AlertTriangle },
   ];
 
   return (
@@ -614,6 +643,41 @@ export default function Settings() {
                           </div>
                         </div>
                         <Badge variant="outline">Not Configured</Badge>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {activeTab === "testing" && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Testing & Development</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-6">
+                      <div className="flex items-center gap-3 p-4 bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                        <AlertTriangle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+                        <div className="text-sm text-yellow-800 dark:text-yellow-200">
+                          <strong>Warning:</strong> These tools are for testing and development purposes. Use with caution.
+                        </div>
+                      </div>
+
+                      <div className="border rounded-lg p-6 space-y-4">
+                        <div>
+                          <h4 className="font-medium mb-2">Generate Sample Data</h4>
+                          <p className="text-sm text-muted-foreground mb-4">
+                            Populate your application with sample students, programs, ranks, classes, and attendance data for testing purposes. This will create 30 students, 2 martial arts programs (Karate & BJJ), belt ranks, and a week of classes.
+                          </p>
+                          <Button
+                            onClick={() => generateSampleDataMutation.mutate()}
+                            disabled={generateSampleDataMutation.isPending}
+                            variant="outline"
+                            data-testid="button-generate-sample-data"
+                          >
+                            {generateSampleDataMutation.isPending ? "Generating..." : "Generate Sample Data"}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </CardContent>
