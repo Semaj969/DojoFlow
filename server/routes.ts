@@ -601,6 +601,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Suggestions routes
+  app.post('/api/ai/curriculum', isAuthenticated, requirePermission('managePrograms'), async (req: any, res) => {
+    try {
+      const { programName, ageGroup, skillLevel, weeks } = req.body;
+      
+      if (!programName || !ageGroup || !skillLevel) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      const { generateCurriculumSuggestions } = await import('./openai');
+      const suggestions = await generateCurriculumSuggestions(
+        programName,
+        ageGroup,
+        skillLevel,
+        weeks || 4
+      );
+      
+      res.json(suggestions);
+    } catch (error) {
+      console.error("Error generating curriculum suggestions:", error);
+      res.status(500).json({ message: "Failed to generate curriculum suggestions" });
+    }
+  });
+
+  app.post('/api/ai/revenue', isAuthenticated, requirePermission('viewReports'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const { studentCount, programs, avgMonthlyRevenue, location } = req.body;
+      
+      const { generateRevenueSuggestions } = await import('./openai');
+      const suggestions = await generateRevenueSuggestions({
+        studentCount: studentCount || 0,
+        programs: programs || [],
+        avgMonthlyRevenue,
+        location,
+      });
+      
+      res.json(suggestions);
+    } catch (error) {
+      console.error("Error generating revenue suggestions:", error);
+      res.status(500).json({ message: "Failed to generate revenue suggestions" });
+    }
+  });
+
+  app.post('/api/ai/advice', isAuthenticated, requirePermission('viewBasicReports'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const { query } = req.body;
+      
+      if (!query) {
+        return res.status(400).json({ message: "Query is required" });
+      }
+
+      const settings = await storage.getTenantSettings(tenantId);
+      const stats = await storage.getDashboardStats(tenantId);
+      const programs = await storage.getPrograms(tenantId);
+      
+      const { generatePersonalizedAdvice } = await import('./openai');
+      const advice = await generatePersonalizedAdvice(query, {
+        schoolName: settings?.schoolName || undefined,
+        studentCount: stats?.totalStudents || 0,
+        programs: programs.map(p => p.name),
+      });
+      
+      res.json({ advice });
+    } catch (error) {
+      console.error("Error generating personalized advice:", error);
+      res.status(500).json({ message: "Failed to generate advice" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
