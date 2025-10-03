@@ -49,10 +49,8 @@ export default function AISuggestions() {
 
   const curriculumMutation = useMutation({
     mutationFn: async (data: any) => {
-      return await apiRequest('/api/ai/curriculum', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
+      const res = await apiRequest('POST', '/api/ai/curriculum', data);
+      return await res.json();
     },
     onSuccess: () => {
       toast({
@@ -71,10 +69,8 @@ export default function AISuggestions() {
 
   const revenueMutation = useMutation({
     mutationFn: async (data: any) => {
-      return await apiRequest('/api/ai/revenue', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
+      const res = await apiRequest('POST', '/api/ai/revenue', data);
+      return await res.json();
     },
     onSuccess: () => {
       toast({
@@ -93,10 +89,8 @@ export default function AISuggestions() {
 
   const adviceMutation = useMutation({
     mutationFn: async (query: string) => {
-      return await apiRequest('/api/ai/advice', {
-        method: 'POST',
-        body: JSON.stringify({ query }),
-      });
+      const res = await apiRequest('POST', '/api/ai/advice', { query });
+      return await res.json();
     },
     onSuccess: () => {
       toast({
@@ -133,8 +127,8 @@ export default function AISuggestions() {
 
   const handleRevenueSubmit = () => {
     revenueMutation.mutate({
-      studentCount: parseInt(revenueForm.studentCount) || stats?.activeStudents || 0,
-      programs: programs?.map((p: any) => p.name) || [],
+      studentCount: parseInt(revenueForm.studentCount) || (stats as any)?.activeStudents || 0,
+      programs: Array.isArray(programs) ? programs.map((p: any) => p.name) : [],
       avgMonthlyRevenue: parseFloat(revenueForm.avgMonthlyRevenue) || undefined,
       location: revenueForm.location || undefined,
     });
@@ -355,7 +349,7 @@ export default function AISuggestions() {
                       <Input
                         id="studentCount"
                         type="number"
-                        placeholder={`Current: ${stats?.activeStudents || 0}`}
+                        placeholder={`Current: ${(stats as any)?.activeStudents || 0}`}
                         value={revenueForm.studentCount}
                         onChange={(e) => setRevenueForm({ ...revenueForm, studentCount: e.target.value })}
                         data-testid="input-student-count"

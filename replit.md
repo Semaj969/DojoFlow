@@ -4,6 +4,8 @@
 Production-ready, multi-tenant B2B SaaS web application for martial arts schools with comprehensive management features including student tracking, class scheduling, kiosk check-in, membership billing, events, programs/ranks, media library, and announcements.
 
 ## Recent Changes
+- **2025-10-03**: Added AI-powered suggestions feature with OpenAI GPT-5 integration for curriculum, revenue optimization, and personalized advice
+- **2025-10-03**: Implemented customizable gym name display in sidebar from tenant settings
 - **2025-10-03**: Implemented comprehensive role-based access control (RBAC) with Owner, Admin, Instructor, and Front Desk roles
 - **2025-10-03**: Added tenant settings management with database persistence
 - **2025-10-03**: Applied permission middleware to all API routes
@@ -73,10 +75,32 @@ All API routes protected with `requirePermission` middleware:
 4. **Kiosk Check-in**: QR code and PIN-based attendance (no auth required on kiosk endpoint)
 5. **Dashboard Analytics**: Real-time stats (students, attendance, revenue)
 6. **Membership Plans**: Stripe-integrated subscription plans
-7. **Events**: Event creation and registration
-8. **Announcements**: School-wide announcements
-9. **User Management**: View users and update roles (admin-only)
-10. **Tenant Settings**: Customizable school settings with database persistence
+7. **AI-Powered Suggestions**: OpenAI GPT-5 integration for curriculum design, revenue optimization, and personalized business advice
+8. **Customizable Branding**: Gym name customization in settings, displayed in sidebar navigation
+9. **Events**: Event creation and registration
+10. **Announcements**: School-wide announcements
+11. **User Management**: View users and update roles (admin-only)
+12. **Tenant Settings**: Customizable school settings with database persistence
+
+### AI-Powered Suggestions
+The application integrates OpenAI GPT-5 for intelligent business recommendations:
+
+**Features:**
+- **Curriculum Generation**: Create structured training curricula with weekly breakdowns, techniques, drills, and assessment criteria
+- **Revenue Optimization**: Get AI-powered business strategies to increase revenue with implementation steps and impact estimates
+- **Personalized Advice**: Ask AI for specific guidance on school management, student retention, marketing, etc.
+
+**Implementation:**
+- `server/openai.ts` - OpenAI service layer with GPT-5 integration
+- API routes with RBAC:
+  - POST `/api/ai/curriculum` - Requires `managePrograms` permission
+  - POST `/api/ai/revenue` - Requires `viewReports` permission
+  - POST `/api/ai/advice` - Requires `viewBasicReports` permission
+- Frontend: `/ai-suggestions` page with three tabs (Curriculum, Revenue, Ask AI)
+- Uses school context (name, student count, programs) for personalized recommendations
+
+**Requirements:**
+- `OPENAI_API_KEY` environment variable
 
 ### Stripe Integration
 - Subscription creation via Stripe API
@@ -117,6 +141,7 @@ Required:
 - `SESSION_SECRET` - Session encryption key
 - `STRIPE_SECRET_KEY` - Stripe API key (for billing)
 - `VITE_STRIPE_PUBLIC_KEY` - Stripe publishable key (frontend)
+- `OPENAI_API_KEY` - OpenAI API key (for AI suggestions)
 
 ## Deployment Notes
 - Application runs on port 5000

@@ -604,12 +604,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Suggestions routes
   app.post('/api/ai/curriculum', isAuthenticated, requirePermission('managePrograms'), async (req: any, res) => {
     try {
+      console.log('[AI] Curriculum request received:', req.body);
       const { programName, ageGroup, skillLevel, weeks } = req.body;
       
       if (!programName || !ageGroup || !skillLevel) {
+        console.log('[AI] Missing required fields');
         return res.status(400).json({ message: "Missing required fields" });
       }
 
+      console.log('[AI] Generating curriculum suggestions...');
       const { generateCurriculumSuggestions } = await import('./openai');
       const suggestions = await generateCurriculumSuggestions(
         programName,
@@ -618,10 +621,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         weeks || 4
       );
       
+      console.log('[AI] Curriculum suggestions generated successfully');
       res.json(suggestions);
-    } catch (error) {
-      console.error("Error generating curriculum suggestions:", error);
-      res.status(500).json({ message: "Failed to generate curriculum suggestions" });
+    } catch (error: any) {
+      console.error("[AI] Error generating curriculum suggestions:", error.message || error);
+      res.status(500).json({ message: "Failed to generate curriculum suggestions", error: error.message });
     }
   });
 
