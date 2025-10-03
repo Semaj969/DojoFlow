@@ -438,10 +438,23 @@ export class DatabaseStorage implements IStorage {
     return newEnrollment;
   }
   
-  async getClassEnrollments(tenantId: string, classId: string): Promise<Enrollment[]> {
+  async getClassEnrollments(tenantId: string, classId: string): Promise<any[]> {
     return await db
-      .select()
+      .select({
+        id: enrollments.id,
+        tenantId: enrollments.tenantId,
+        classId: enrollments.classId,
+        studentId: enrollments.studentId,
+        status: enrollments.status,
+        enrolledAt: enrollments.enrolledAt,
+        student: {
+          id: students.id,
+          firstName: students.firstName,
+          lastName: students.lastName,
+        },
+      })
       .from(enrollments)
+      .leftJoin(students, eq(enrollments.studentId, students.id))
       .where(and(
         eq(enrollments.tenantId, tenantId),
         eq(enrollments.classId, classId),
@@ -455,10 +468,23 @@ export class DatabaseStorage implements IStorage {
     return newAttendance;
   }
   
-  async getClassAttendance(tenantId: string, classId: string): Promise<Attendance[]> {
+  async getClassAttendance(tenantId: string, classId: string): Promise<any[]> {
     return await db
-      .select()
+      .select({
+        id: attendance.id,
+        tenantId: attendance.tenantId,
+        classId: attendance.classId,
+        studentId: attendance.studentId,
+        checkInAt: attendance.checkInAt,
+        method: attendance.method,
+        student: {
+          id: students.id,
+          firstName: students.firstName,
+          lastName: students.lastName,
+        },
+      })
       .from(attendance)
+      .leftJoin(students, eq(attendance.studentId, students.id))
       .where(and(eq(attendance.tenantId, tenantId), eq(attendance.classId, classId)))
       .orderBy(desc(attendance.checkInAt));
   }

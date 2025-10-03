@@ -8,11 +8,14 @@ import { useToast } from "@/hooks/use-toast";
 import Sidebar from "@/components/layout/sidebar";
 import TopBar from "@/components/layout/topbar";
 import ClassForm from "@/components/classes/class-form";
+import AttendanceDialog from "@/components/attendance/attendance-dialog";
 import { Plus, Calendar, Clock, MapPin, Users } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 export default function Classes() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [selectedClass, setSelectedClass] = useState<any>(null);
+  const [isAttendanceDialogOpen, setIsAttendanceDialogOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -205,6 +208,10 @@ export default function Classes() {
                                 {status === 'in-progress' && (
                                   <Button 
                                     size="sm"
+                                    onClick={() => {
+                                      setSelectedClass(cls);
+                                      setIsAttendanceDialogOpen(true);
+                                    }}
                                     data-testid={`button-attendance-${cls.id}`}
                                   >
                                     Take Attendance
@@ -235,6 +242,12 @@ export default function Classes() {
             </div>
           )}
         </div>
+
+        <AttendanceDialog
+          classData={selectedClass}
+          open={isAttendanceDialogOpen}
+          onOpenChange={setIsAttendanceDialogOpen}
+        />
       </main>
     </div>
   );

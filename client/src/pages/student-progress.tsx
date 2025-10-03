@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend } from "recharts";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Home } from "lucide-react";
 
 type Program = {
   id: string;
@@ -20,6 +23,7 @@ type BeltDistribution = {
 
 export default function StudentProgress() {
   const [selectedProgramId, setSelectedProgramId] = useState<string>("all");
+  const [, navigate] = useLocation();
 
   const { data: programs, isLoading: isLoadingPrograms } = useQuery<Program[]>({
     queryKey: ["/api/programs"],
@@ -47,6 +51,14 @@ export default function StudentProgress() {
           <h1 className="text-3xl font-bold" data-testid="text-page-title">Student Progress Tracking</h1>
           <p className="text-muted-foreground">Visual charts showing belt distribution and student progress</p>
         </div>
+        <Button
+          variant="outline"
+          onClick={() => navigate("/")}
+          data-testid="button-home"
+        >
+          <Home className="h-4 w-4 mr-2" />
+          Back to Dashboard
+        </Button>
       </div>
 
       <Card>

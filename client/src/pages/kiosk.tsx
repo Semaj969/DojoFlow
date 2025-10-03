@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,13 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import PinPad from "@/components/kiosk/pin-pad";
-import { Clock, MapPin, User, CheckCircle, Scan } from "lucide-react";
+import { Clock, MapPin, User, CheckCircle, Scan, Menu, Home } from "lucide-react";
 
 export default function Kiosk() {
   const [selectedClassId, setSelectedClassId] = useState<string>("");
   const [pin, setPin] = useState("");
   const [barcode, setBarcode] = useState("");
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   // Get today's classes
   const { data: todayClasses, isLoading: isLoadingClasses } = useQuery({
@@ -126,6 +128,19 @@ export default function Kiosk() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 to-accent/5 p-6">
       <div className="max-w-4xl mx-auto space-y-6">
+        {/* Navigation Bar */}
+        <div className="flex justify-between items-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/")}
+            data-testid="button-home"
+          >
+            <Home className="h-4 w-4 mr-2" />
+            Back to Dashboard
+          </Button>
+        </div>
+
         {/* Header */}
         <div className="text-center">
           <div className="w-20 h-20 bg-primary rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -269,10 +284,12 @@ export default function Kiosk() {
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center">
-                        <CheckCircle className="h-5 w-5 text-accent" />
+                        <User className="h-5 w-5 text-accent" />
                       </div>
                       <div>
-                        <div className="font-medium text-sm">Student #{checkIn.studentId}</div>
+                        <div className="font-medium text-sm" data-testid={`student-name-${checkIn.id}`}>
+                          {checkIn.student ? `${checkIn.student.firstName} ${checkIn.student.lastName}` : `Student #${checkIn.studentId}`}
+                        </div>
                         <div className="text-xs text-muted-foreground">
                           {new Date(checkIn.checkInAt).toLocaleTimeString()}
                         </div>
