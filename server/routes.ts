@@ -633,6 +633,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete('/api/users/:userId', isAuthenticated, requirePermission('manageUsers'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const { userId } = req.params;
+      const currentUserId = (req.user as any)?.claims?.sub;
+      
+      if (userId === currentUserId) {
+        return res.status(400).json({ message: "Cannot remove yourself" });
+      }
+      
+      const [deletedUser] = await db
+        .delete(users)
+        .where(and(eq(users.id, userId), eq(users.tenantId, tenantId)))
+        .returning();
+      
+      if (!deletedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      res.json({ message: "User removed successfully", user: deletedUser });
+    } catch (error) {
+      console.error("Error removing user:", error);
+      res.status(500).json({ message: "Failed to remove user" });
+    }
+  });
+
   // Settings routes
   app.get('/api/settings', isAuthenticated, requirePermission('viewSettings'), async (req: any, res) => {
     try {

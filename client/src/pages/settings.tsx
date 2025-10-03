@@ -25,7 +25,12 @@ import {
   Save,
   AlertTriangle,
   Key,
-  UserCog
+  UserCog,
+  Cloud,
+  Plug,
+  UserPlus,
+  UserMinus,
+  ExternalLink
 } from "lucide-react";
 import {
   Select,
@@ -48,11 +53,11 @@ export default function Settings() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: currentUser } = useQuery({
+  const { data: currentUser } = useQuery<any>({
     queryKey: ["/api/auth/user"],
   });
 
-  const { data: backendSettings, isLoading } = useQuery({
+  const { data: backendSettings, isLoading } = useQuery<any>({
     queryKey: ["/api/settings"],
   });
 
@@ -79,6 +84,7 @@ export default function Settings() {
       currency: "USD",
       taxRate: "",
       invoicePrefix: "INV",
+      stripeEnabled: false,
     },
     security: {
       requirePinForCheckIn: true,
@@ -202,6 +208,39 @@ export default function Settings() {
 
   const handleRoleChange = (userId: string, newRole: string) => {
     updateUserRoleMutation.mutate({ userId, role: newRole });
+  };
+
+  const removeUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const res = await fetch(`/api/users/${userId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      
+      if (!res.ok) throw new Error('Failed to remove user');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      toast({
+        title: "Success",
+        description: "User removed successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to remove user",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleRemoveUser = (userId: string, userName: string) => {
+    if (window.confirm(`Are you sure you want to remove ${userName}? This action cannot be undone.`)) {
+      removeUserMutation.mutate(userId);
+    }
   };
 
   const updateSetting = (section: string, key: string, value: any) => {
@@ -673,26 +712,40 @@ export default function Settings() {
                                   </Badge>
                                 </TableCell>
                                 <TableCell className="text-right">
-                                  {currentUser?.role === 'owner' || currentUser?.role === 'admin' ? (
-                                    <Select
-                                      value={user.role}
-                                      onValueChange={(value) => handleRoleChange(user.id, value)}
-                                      disabled={user.id === currentUser?.id}
-                                      data-testid={`select-role-${user.id}`}
-                                    >
-                                      <SelectTrigger className="w-[140px]">
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        <SelectItem value="owner" data-testid={`option-owner-${user.id}`}>Owner</SelectItem>
-                                        <SelectItem value="admin" data-testid={`option-admin-${user.id}`}>Admin</SelectItem>
-                                        <SelectItem value="instructor" data-testid={`option-instructor-${user.id}`}>Instructor</SelectItem>
-                                        <SelectItem value="front_desk" data-testid={`option-front-desk-${user.id}`}>Front Desk</SelectItem>
-                                      </SelectContent>
-                                    </Select>
-                                  ) : (
-                                    <span className="text-sm text-muted-foreground">No access</span>
-                                  )}
+                                  <div className="flex items-center justify-end gap-2">
+                                    {currentUser?.role === 'owner' || currentUser?.role === 'admin' ? (
+                                      <>
+                                        <Select
+                                          value={user.role}
+                                          onValueChange={(value) => handleRoleChange(user.id, value)}
+                                          disabled={user.id === currentUser?.id}
+                                          data-testid={`select-role-${user.id}`}
+                                        >
+                                          <SelectTrigger className="w-[140px]">
+                                            <SelectValue />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            <SelectItem value="owner" data-testid={`option-owner-${user.id}`}>Owner</SelectItem>
+                                            <SelectItem value="admin" data-testid={`option-admin-${user.id}`}>Admin</SelectItem>
+                                            <SelectItem value="instructor" data-testid={`option-instructor-${user.id}`}>Instructor</SelectItem>
+                                            <SelectItem value="front_desk" data-testid={`option-front-desk-${user.id}`}>Front Desk</SelectItem>
+                                          </SelectContent>
+                                        </Select>
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => handleRemoveUser(user.id, `${user.firstName} ${user.lastName}`)}
+                                          disabled={user.id === currentUser?.id || removeUserMutation.isPending}
+                                          data-testid={`button-remove-${user.id}`}
+                                          className="text-destructive hover:text-destructive"
+                                        >
+                                          <UserMinus className="h-4 w-4" />
+                                        </Button>
+                                      </>
+                                    ) : (
+                                      <span className="text-sm text-muted-foreground">No access</span>
+                                    )}
+                                  </div>
                                 </TableCell>
                               </TableRow>
                             ))}
@@ -718,62 +771,238 @@ export default function Settings() {
               )}
 
               {activeTab === "integrations" && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Integrations</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-6">
-                      {/* Azure Blob Storage */}
+                <div className="space-y-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Plug className="h-5 w-5" />
+                        Microsoft Services
+                      </CardTitle>
+                      <p className="text-sm text-muted-foreground">
+                        Connect to Microsoft Office 365 services for email, calendar, and file storage
+                      </p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {/* Outlook */}
                       <div className="flex items-center justify-between p-4 border rounded-lg">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-chart-1/10 flex items-center justify-center">
-                            <Database className="w-5 h-5 text-chart-1" />
+                          <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                            <Mail className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                           </div>
                           <div>
-                            <div className="font-medium">Azure Blob Storage</div>
+                            <div className="font-medium">Microsoft Outlook</div>
                             <div className="text-sm text-muted-foreground">
-                              Media file storage and management
+                              Send emails and manage calendar events
                             </div>
                           </div>
                         </div>
-                        <Badge variant="outline">Not Configured</Badge>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('/integrations/connector:ccfg_outlook_01K4BBCKRJKP82N3PYQPZQ6DAK', '_blank')}
+                          data-testid="button-connect-outlook"
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Connect
+                        </Button>
                       </div>
 
-                      {/* Email Service */}
+                      {/* OneDrive */}
                       <div className="flex items-center justify-between p-4 border rounded-lg">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-chart-2/10 flex items-center justify-center">
-                            <Mail className="w-5 h-5 text-chart-2" />
+                          <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                            <Cloud className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                           </div>
                           <div>
-                            <div className="font-medium">Email Service</div>
+                            <div className="font-medium">Microsoft OneDrive</div>
                             <div className="text-sm text-muted-foreground">
-                              SendGrid or Azure Communication Services
+                              Cloud file storage and document management
                             </div>
                           </div>
                         </div>
-                        <Badge variant="outline">Not Configured</Badge>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('/integrations/connector:ccfg_onedrive_01K4E4CFAKZ9ARQZBWZW4HD05Y', '_blank')}
+                          data-testid="button-connect-onedrive"
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Connect
+                        </Button>
                       </div>
 
-                      {/* SMS Service */}
+                      {/* SharePoint */}
                       <div className="flex items-center justify-between p-4 border rounded-lg">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-chart-3/10 flex items-center justify-center">
-                            <Smartphone className="w-5 h-5 text-chart-3" />
+                          <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                            <Database className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                           </div>
                           <div>
-                            <div className="font-medium">SMS Service</div>
+                            <div className="font-medium">Microsoft SharePoint</div>
                             <div className="text-sm text-muted-foreground">
-                              Text message notifications and reminders
+                              Document management and collaboration
                             </div>
                           </div>
                         </div>
-                        <Badge variant="outline">Not Configured</Badge>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('/integrations/connector:ccfg_sharepoint_01K4E4GP3G31BE5PGVY2CNTDDK', '_blank')}
+                          data-testid="button-connect-sharepoint"
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Connect
+                        </Button>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Mail className="h-5 w-5" />
+                        Email & Communication
+                      </CardTitle>
+                      <p className="text-sm text-muted-foreground">
+                        Configure email and SMS services for notifications and reminders
+                      </p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {/* Gmail */}
+                      <div className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-950 flex items-center justify-center">
+                            <Mail className="w-5 h-5 text-red-600 dark:text-red-400" />
+                          </div>
+                          <div>
+                            <div className="font-medium">Gmail</div>
+                            <div className="text-sm text-muted-foreground">
+                              Send emails through your Gmail account
+                            </div>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('/integrations/connector:ccfg_google-mail_B959E7249792448ABBA58D46AF', '_blank')}
+                          data-testid="button-connect-gmail"
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Connect
+                        </Button>
+                      </div>
+
+                      {/* Twilio SMS */}
+                      <div className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-950 flex items-center justify-center">
+                            <Smartphone className="w-5 h-5 text-red-600 dark:text-red-400" />
+                          </div>
+                          <div>
+                            <div className="font-medium">Twilio SMS</div>
+                            <div className="text-sm text-muted-foreground">
+                              Send text messages and notifications
+                            </div>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('/integrations/connector:ccfg_twilio_01K69QJTED9YTJFE2SJ7E4SY08', '_blank')}
+                          data-testid="button-connect-twilio"
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Connect
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Cloud className="h-5 w-5" />
+                        Cloud Storage
+                      </CardTitle>
+                      <p className="text-sm text-muted-foreground">
+                        Connect external storage for media files, documents, and backups
+                      </p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {/* Google Drive */}
+                      <div className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-950 flex items-center justify-center">
+                            <Cloud className="w-5 h-5 text-green-600 dark:text-green-400" />
+                          </div>
+                          <div>
+                            <div className="font-medium">Google Drive</div>
+                            <div className="text-sm text-muted-foreground">
+                              Store and share files in Google Drive
+                            </div>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('/integrations/connector:ccfg_google-drive_0F6D7EF5E22543468DB221F94F', '_blank')}
+                          data-testid="button-connect-google-drive"
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Connect
+                        </Button>
+                      </div>
+
+                      {/* Dropbox */}
+                      <div className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                            <Cloud className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                          </div>
+                          <div>
+                            <div className="font-medium">Dropbox</div>
+                            <div className="text-sm text-muted-foreground">
+                              Access and manage files in Dropbox
+                            </div>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('/integrations/connector:ccfg_dropbox_01K49RKF1K3H5YEV4A3QXW28XT', '_blank')}
+                          data-testid="button-connect-dropbox"
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Connect
+                        </Button>
+                      </div>
+
+                      {/* Box */}
+                      <div className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                            <Cloud className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                          </div>
+                          <div>
+                            <div className="font-medium">Box</div>
+                            <div className="text-sm text-muted-foreground">
+                              Enterprise file sharing and collaboration
+                            </div>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => window.open('/integrations/connector:ccfg_box_84EBA40EEC8147A387E0805587', '_blank')}
+                          data-testid="button-connect-box"
+                        >
+                          <ExternalLink className="w-4 h-4 mr-2" />
+                          Connect
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
               )}
 
               {activeTab === "testing" && (
