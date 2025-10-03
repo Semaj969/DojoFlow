@@ -24,8 +24,24 @@ import {
   Globe,
   Save,
   AlertTriangle,
-  Key
+  Key,
+  UserCog
 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export default function Settings() {
   const [activeTab, setActiveTab] = useState("general");
@@ -38,6 +54,10 @@ export default function Settings() {
 
   const { data: backendSettings, isLoading } = useQuery({
     queryKey: ["/api/settings"],
+  });
+
+  const { data: allUsers = [], isLoading: usersLoading } = useQuery({
+    queryKey: ["/api/users"],
   });
 
   const [settings, setSettings] = useState({
@@ -150,6 +170,38 @@ export default function Settings() {
 
   const handleSaveSettings = () => {
     saveSettingsMutation.mutate(settings);
+  };
+
+  const updateUserRoleMutation = useMutation({
+    mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
+      const res = await fetch(`/api/users/${userId}/role`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ role }),
+      });
+      
+      if (!res.ok) throw new Error('Failed to update user role');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      toast({
+        title: "Success",
+        description: "User role updated successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to update user role",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleRoleChange = (userId: string, newRole: string) => {
+    updateUserRoleMutation.mutate({ userId, role: newRole });
   };
 
   const updateSetting = (section: string, key: string, value: any) => {
@@ -562,29 +614,103 @@ export default function Settings() {
                 <Card>
                   <CardHeader>
                     <CardTitle>User Management</CardTitle>
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Manage team members and their access levels. Users are automatically added when they first log in via Replit Auth.
+                    </p>
                   </CardHeader>
                   <CardContent>
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between p-4 border rounded-lg">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-semibold">
-                            {currentUser?.firstName?.[0] || 'U'}{currentUser?.lastName?.[0] || 'U'}
-                          </div>
-                          <div>
-                            <div className="font-medium">
-                              {currentUser?.firstName} {currentUser?.lastName}
-                            </div>
-                            <div className="text-sm text-muted-foreground">
-                              {currentUser?.email}
-                            </div>
-                          </div>
-                        </div>
-                        <Badge variant="default">Owner</Badge>
+                    {usersLoading ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <UserCog className="w-12 h-12 mx-auto mb-4 opacity-50 animate-pulse" />
+                        <p>Loading users...</p>
                       </div>
-
+                    ) : allUsers.length === 0 ? (
                       <div className="text-center py-8 text-muted-foreground">
                         <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                        <p>Additional user management features will be available soon.</p>
+                        <p>No users found</p>
+                      </div>
+                    ) : (
+                      <div className="rounded-md border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>User</TableHead>
+                              <TableHead>Email</TableHead>
+                              <TableHead>Role</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {allUsers.map((user: any) => (
+                              <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
+                                <TableCell>
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-semibold text-sm">
+                                      {user.firstName?.[0] || 'U'}{user.lastName?.[0] || ''}
+                                    </div>
+                                    <div>
+                                      <div className="font-medium" data-testid={`text-username-${user.id}`}>
+                                        {user.firstName} {user.lastName}
+                                      </div>
+                                      {user.id === currentUser?.id && (
+                                        <Badge variant="outline" className="text-xs">You</Badge>
+                                      )}
+                                    </div>
+                                  </div>
+                                </TableCell>
+                                <TableCell data-testid={`text-email-${user.id}`}>
+                                  {user.email}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge 
+                                    variant={user.role === 'owner' ? 'default' : 'secondary'}
+                                    data-testid={`badge-role-${user.id}`}
+                                  >
+                                    {user.role === 'owner' ? 'Owner' : 
+                                     user.role === 'admin' ? 'Admin' : 
+                                     user.role === 'instructor' ? 'Instructor' : 
+                                     'Front Desk'}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  {currentUser?.role === 'owner' || currentUser?.role === 'admin' ? (
+                                    <Select
+                                      value={user.role}
+                                      onValueChange={(value) => handleRoleChange(user.id, value)}
+                                      disabled={user.id === currentUser?.id}
+                                      data-testid={`select-role-${user.id}`}
+                                    >
+                                      <SelectTrigger className="w-[140px]">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="owner" data-testid={`option-owner-${user.id}`}>Owner</SelectItem>
+                                        <SelectItem value="admin" data-testid={`option-admin-${user.id}`}>Admin</SelectItem>
+                                        <SelectItem value="instructor" data-testid={`option-instructor-${user.id}`}>Instructor</SelectItem>
+                                        <SelectItem value="front_desk" data-testid={`option-front-desk-${user.id}`}>Front Desk</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  ) : (
+                                    <span className="text-sm text-muted-foreground">No access</span>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+
+                    <div className="mt-6 p-4 bg-muted/50 rounded-lg">
+                      <h4 className="font-medium mb-2 flex items-center gap-2">
+                        <Shield className="w-4 h-4" />
+                        Permission Levels
+                      </h4>
+                      <div className="space-y-2 text-sm text-muted-foreground">
+                        <div><strong>Owner:</strong> Full system access including settings and user management</div>
+                        <div><strong>Admin:</strong> All management features except system settings</div>
+                        <div><strong>Instructor:</strong> Class management, attendance, student viewing (cannot access billing)</div>
+                        <div><strong>Front Desk:</strong> Basic operations like check-in and viewing</div>
                       </div>
                     </div>
                   </CardContent>

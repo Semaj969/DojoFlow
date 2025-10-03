@@ -39,11 +39,11 @@ export const permissions: Record<string, UserRole[]> = {
   
   // Memberships
   manageMemberships: ["owner", "admin"],
-  viewMemberships: ["owner", "admin", "front_desk"],
+  viewMemberships: ["owner", "admin", "instructor", "front_desk"],
   
   // Billing & Payments
   manageBilling: ["owner", "admin"],
-  viewBilling: ["owner", "admin", "front_desk"],
+  viewBilling: ["owner", "admin"],
   
   // Events
   manageEvents: ["owner", "admin", "instructor"],
@@ -58,7 +58,7 @@ export const permissions: Record<string, UserRole[]> = {
   viewMedia: ["owner", "admin", "instructor", "front_desk"],
   
   // Reports & Analytics
-  viewReports: ["owner", "admin"],
+  viewReports: ["owner", "admin", "instructor"],
   viewBasicReports: ["owner", "admin", "instructor"],
 };
 
