@@ -88,7 +88,9 @@ export interface IStorage {
   getRanks(tenantId: string, programId?: string): Promise<Rank[]>;
   createRank(rank: InsertRank): Promise<Rank>;
   getStudentCurrentRank(tenantId: string, studentId: string): Promise<StudentRank | undefined>;
-  promoteStudent(tenantId: string, studentId: string, rankId: string, awardedBy: string): Promise<StudentRank>;
+  getStudentRankHistory(tenantId: string, studentId: string): Promise<StudentRank[]>;
+  promoteStudent(tenantId: string, studentId: string, rankId: string, awardedBy: string, notes?: string): Promise<StudentRank>;
+  getBeltDistribution(tenantId: string, programId?: string): Promise<Array<{rankId: string, rankName: string, rankColor: string, count: number}>>;
   
   // Class operations
   getClasses(tenantId: string, startDate?: Date, endDate?: Date): Promise<Class[]>;
@@ -293,12 +295,53 @@ export class DatabaseStorage implements IStorage {
     return rank;
   }
   
-  async promoteStudent(tenantId: string, studentId: string, rankId: string, awardedBy: string): Promise<StudentRank> {
+  async getStudentRankHistory(tenantId: string, studentId: string): Promise<StudentRank[]> {
+    return await db
+      .select()
+      .from(studentRanks)
+      .where(and(eq(studentRanks.tenantId, tenantId), eq(studentRanks.studentId, studentId)))
+      .orderBy(desc(studentRanks.awardedAt));
+  }
+  
+  async promoteStudent(tenantId: string, studentId: string, rankId: string, awardedBy: string, notes?: string): Promise<StudentRank> {
     const [promotion] = await db
       .insert(studentRanks)
-      .values({ tenantId, studentId, rankId, awardedBy })
+      .values({ tenantId, studentId, rankId, awardedBy, notes })
       .returning();
+    
+    await db
+      .update(students)
+      .set({ currentRankId: rankId, updatedAt: new Date() })
+      .where(and(eq(students.tenantId, tenantId), eq(students.id, studentId)));
+    
     return promotion;
+  }
+  
+  async getBeltDistribution(tenantId: string, programId?: string): Promise<Array<{rankId: string, rankName: string, rankColor: string, count: number}>> {
+    const conditions = [eq(students.tenantId, tenantId)];
+    if (programId) {
+      conditions.push(eq(students.programId, programId));
+    }
+    
+    const result = await db
+      .select({
+        rankId: ranks.id,
+        rankName: ranks.name,
+        rankColor: ranks.color,
+        count: sql<number>`cast(count(${students.id}) as integer)`,
+      })
+      .from(students)
+      .leftJoin(ranks, eq(students.currentRankId, ranks.id))
+      .where(and(...conditions))
+      .groupBy(ranks.id, ranks.name, ranks.color, ranks.order)
+      .orderBy(ranks.order);
+    
+    return result.map(row => ({
+      rankId: row.rankId || 'unranked',
+      rankName: row.rankName || 'Unranked',
+      rankColor: row.rankColor || '#gray',
+      count: row.count,
+    }));
   }
   
   // Class operations
