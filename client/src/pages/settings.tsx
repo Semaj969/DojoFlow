@@ -176,6 +176,7 @@ export default function Settings() {
       queryClient.invalidateQueries({ queryKey: ["/api/students"] });
       queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/classes"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({
         title: "Sample Data Generated",
         description: `Created ${data.data.students} students, ${data.data.programs} programs, ${data.data.ranks} ranks, and ${data.data.classes} classes`,

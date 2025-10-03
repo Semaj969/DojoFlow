@@ -158,17 +158,71 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
+    const existingUserById = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userData.id));
+    
+    if (existingUserById.length > 0) {
+      console.log(`User ${userData.id} already exists, updating profile only`);
+      const [updated] = await db
+        .update(users)
+        .set({
+          email: userData.email,
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          profileImageUrl: userData.profileImageUrl,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userData.id))
+        .returning();
+      console.log(`Updated user role: ${updated.role}`);
+      return updated;
+    }
+    
+    if (userData.email) {
+      const existingUserByEmail = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, userData.email));
+      
+      if (existingUserByEmail.length > 0) {
+        console.log(`User with email ${userData.email} exists with different ID, updating ID to ${userData.id}`);
+        const [updated] = await db
+          .update(users)
+          .set({
+            id: userData.id,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            profileImageUrl: userData.profileImageUrl,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.email, userData.email))
+          .returning();
+        console.log(`Updated user ID and profile, role: ${updated.role}`);
+        return updated;
+      }
+    }
+    
+    const existingUsersInTenant = await db
+      .select()
+      .from(users)
+      .where(eq(users.tenantId, userData.tenantId));
+    
+    const isFirstUser = existingUsersInTenant.length === 0;
+    const hasOwner = existingUsersInTenant.some(u => u.role === 'owner');
+    const roleToUse = (isFirstUser || !hasOwner) ? 'owner' : userData.role || 'instructor';
+    
+    console.log(`Creating new user ${userData.id} in tenant ${userData.tenantId}, isFirstUser: ${isFirstUser}, hasOwner: ${hasOwner}, role: ${roleToUse}`);
+    
     const [user] = await db
       .insert(users)
-      .values(userData)
-      .onConflictDoUpdate({
-        target: users.id,
-        set: {
-          ...userData,
-          updatedAt: new Date(),
-        },
+      .values({
+        ...userData,
+        role: roleToUse,
       })
       .returning();
+    console.log(`Created user with role: ${user.role}`);
     return user;
   }
   
