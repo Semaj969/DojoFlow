@@ -1,18 +1,23 @@
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreVertical, Eye } from "lucide-react";
+import { MoreVertical, Eye, Award } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import PromoteStudentDialog from "./promote-student-dialog";
 
 interface StudentsTableProps {
   students: any[];
 }
 
 export default function StudentsTable({ students }: StudentsTableProps) {
+  const [promoteDialogOpen, setPromoteDialogOpen] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<any>(null);
+
   const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
       case 'active':
@@ -29,6 +34,11 @@ export default function StudentsTable({ students }: StudentsTableProps) {
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString();
+  };
+
+  const handlePromoteClick = (student: any) => {
+    setSelectedStudent(student);
+    setPromoteDialogOpen(true);
   };
 
   return (
@@ -152,6 +162,13 @@ export default function StudentsTable({ students }: StudentsTableProps) {
                         <Eye className="w-4 h-4 mr-2" />
                         View Details
                       </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        onClick={() => handlePromoteClick(student)}
+                        data-testid={`button-promote-${student.id}`}
+                      >
+                        <Award className="w-4 h-4 mr-2" />
+                        Promote/Assign Belt
+                      </DropdownMenuItem>
                       <DropdownMenuItem data-testid={`button-edit-${student.id}`}>
                         Edit Student
                       </DropdownMenuItem>
@@ -169,6 +186,14 @@ export default function StudentsTable({ students }: StudentsTableProps) {
           })}
         </tbody>
       </table>
+      
+      {selectedStudent && (
+        <PromoteStudentDialog
+          student={selectedStudent}
+          open={promoteDialogOpen}
+          onOpenChange={setPromoteDialogOpen}
+        />
+      )}
     </div>
   );
 }
