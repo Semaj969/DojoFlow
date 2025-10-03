@@ -220,13 +220,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const tenantId = await getUserTenant(req);
       const userId = req.user.claims.sub;
-      const { rankId } = req.body;
+      const { rankId, notes } = req.body;
       
-      const promotion = await storage.promoteStudent(tenantId, req.params.studentId, rankId, userId);
+      const promotion = await storage.promoteStudent(tenantId, req.params.studentId, rankId, userId, notes);
       res.json(promotion);
     } catch (error) {
       console.error("Error promoting student:", error);
       res.status(500).json({ message: "Failed to promote student" });
+    }
+  });
+  
+  app.get('/api/students/:studentId/rank-history', isAuthenticated, requirePermission('viewStudents'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const history = await storage.getStudentRankHistory(tenantId, req.params.studentId);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching rank history:", error);
+      res.status(500).json({ message: "Failed to fetch rank history" });
+    }
+  });
+  
+  app.get('/api/ranks/belt-distribution', isAuthenticated, requirePermission('viewBasicReports'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const programId = req.query.programId as string;
+      const distribution = await storage.getBeltDistribution(tenantId, programId);
+      res.json(distribution);
+    } catch (error) {
+      console.error("Error fetching belt distribution:", error);
+      res.status(500).json({ message: "Failed to fetch belt distribution" });
     }
   });
 
