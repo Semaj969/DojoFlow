@@ -1,4 +1,5 @@
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { 
   LayoutDashboard, 
@@ -12,7 +13,8 @@ import {
   Video, 
   Megaphone, 
   Settings,
-  LogOut
+  LogOut,
+  Sparkles
 } from "lucide-react";
 
 const navigation = [
@@ -44,6 +46,7 @@ const navigation = [
       { name: "Announcements", href: "/announcements" },
     ]
   },
+  { name: "AI Suggestions", href: "/ai-suggestions", icon: Sparkles },
   {
     name: "System",
     icon: Settings,
@@ -55,6 +58,16 @@ const navigation = [
 
 export default function Sidebar() {
   const [location] = useLocation();
+  
+  const { data: settings } = useQuery({
+    queryKey: ["/api/settings"],
+  });
+
+  const { data: currentUser } = useQuery({
+    queryKey: ["/api/auth/user"],
+  });
+
+  const gymName = settings?.schoolName || "DōjōFlow";
 
   return (
     <aside className="sidebar w-64 bg-sidebar border-r border-sidebar-border flex-shrink-0 flex flex-col">
@@ -67,8 +80,8 @@ export default function Sidebar() {
             </svg>
           </div>
           <div>
-            <h1 className="font-bold text-lg text-sidebar-foreground">DōjōFlow</h1>
-            <p className="text-xs text-muted-foreground">Elite BJJ Academy</p>
+            <h1 className="font-bold text-lg text-sidebar-foreground" data-testid="text-gym-name">{gymName}</h1>
+            <p className="text-xs text-muted-foreground">Martial Arts Management</p>
           </div>
         </div>
       </div>
@@ -128,11 +141,13 @@ export default function Sidebar() {
       <div className="p-4 border-t border-sidebar-border">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-sidebar-primary flex items-center justify-center text-sidebar-primary-foreground font-semibold">
-            JD
+            {currentUser?.firstName?.[0]}{currentUser?.lastName?.[0]}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-sidebar-foreground truncate">John Doe</p>
-            <p className="text-xs text-muted-foreground">Owner</p>
+            <p className="text-sm font-medium text-sidebar-foreground truncate">
+              {currentUser?.firstName} {currentUser?.lastName}
+            </p>
+            <p className="text-xs text-muted-foreground capitalize">{currentUser?.role || 'User'}</p>
           </div>
           <button 
             className="text-muted-foreground hover:text-sidebar-foreground p-2 rounded-md hover:bg-sidebar-accent transition-colors"

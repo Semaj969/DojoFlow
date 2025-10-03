@@ -17,6 +17,7 @@ import Programs from "@/pages/programs";
 import Media from "@/pages/media";
 import Announcements from "@/pages/announcements";
 import Settings from "@/pages/settings";
+import AISuggestions from "@/pages/ai-suggestions";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -45,6 +46,7 @@ function Router() {
           <Route path="/programs" component={Programs} />
           <Route path="/media" component={Media} />
           <Route path="/announcements" component={Announcements} />
+          <Route path="/ai-suggestions" component={AISuggestions} />
           <Route path="/settings" component={Settings} />
         </>
       )}

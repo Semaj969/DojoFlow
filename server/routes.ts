@@ -661,7 +661,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { generatePersonalizedAdvice } = await import('./openai');
       const advice = await generatePersonalizedAdvice(query, {
         schoolName: settings?.schoolName || undefined,
-        studentCount: stats?.totalStudents || 0,
+        studentCount: stats?.activeStudents || 0,
         programs: programs.map(p => p.name),
       });
       
