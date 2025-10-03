@@ -164,7 +164,6 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.id, userData.id));
     
     if (existingUserById.length > 0) {
-      console.log(`User ${userData.id} already exists, updating profile only`);
       const [updated] = await db
         .update(users)
         .set({
@@ -176,7 +175,6 @@ export class DatabaseStorage implements IStorage {
         })
         .where(eq(users.id, userData.id))
         .returning();
-      console.log(`Updated user role: ${updated.role}`);
       return updated;
     }
     
@@ -187,7 +185,6 @@ export class DatabaseStorage implements IStorage {
         .where(eq(users.email, userData.email));
       
       if (existingUserByEmail.length > 0) {
-        console.log(`User with email ${userData.email} exists with different ID, updating ID to ${userData.id}`);
         const [updated] = await db
           .update(users)
           .set({
@@ -199,7 +196,6 @@ export class DatabaseStorage implements IStorage {
           })
           .where(eq(users.email, userData.email))
           .returning();
-        console.log(`Updated user ID and profile, role: ${updated.role}`);
         return updated;
       }
     }
@@ -213,8 +209,6 @@ export class DatabaseStorage implements IStorage {
     const hasOwner = existingUsersInTenant.some(u => u.role === 'owner');
     const roleToUse = (isFirstUser || !hasOwner) ? 'owner' : userData.role || 'instructor';
     
-    console.log(`Creating new user ${userData.id} in tenant ${userData.tenantId}, isFirstUser: ${isFirstUser}, hasOwner: ${hasOwner}, role: ${roleToUse}`);
-    
     const [user] = await db
       .insert(users)
       .values({
@@ -222,7 +216,6 @@ export class DatabaseStorage implements IStorage {
         role: roleToUse,
       })
       .returning();
-    console.log(`Created user with role: ${user.role}`);
     return user;
   }
   

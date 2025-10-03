@@ -4,6 +4,10 @@
 Production-ready, multi-tenant B2B SaaS web application for martial arts schools with comprehensive management features including student tracking, class scheduling, kiosk check-in, membership billing, events, programs/ranks, media library, and announcements.
 
 ## Recent Changes
+- **2025-10-03**: Added sample data generation feature in Settings > Testing tab for easy UI testing
+- **2025-10-03**: Fixed authentication bugs: owner role assignment for first/no-owner users, email conflict handling
+- **2025-10-03**: Enhanced attendance system with student names display and AttendanceDialog for bulk marking
+- **2025-10-03**: Implemented CSV student import with validation and error handling
 - **2025-10-03**: Added AI-powered suggestions feature with OpenAI GPT-5 integration for curriculum, revenue optimization, and personalized advice
 - **2025-10-03**: Implemented customizable gym name display in sidebar from tenant settings
 - **2025-10-03**: Implemented comprehensive role-based access control (RBAC) with Owner, Admin, Instructor, and Front Desk roles
@@ -109,9 +113,25 @@ The application integrates OpenAI GPT-5 for intelligent business recommendations
 
 ### Authentication Flow
 1. Users authenticate via Replit OIDC
-2. First login creates user record with 'owner' role
-3. Subsequent logins fetch existing user + tenant
-4. All API requests validate authentication + permissions
+2. First login creates user record:
+   - If first user in tenant OR no owner exists → 'owner' role
+   - Otherwise → 'instructor' role (default)
+3. Email conflicts handled by updating user ID (preserves role)
+4. Subsequent logins update profile, preserve role
+5. All API requests validate authentication + permissions
+
+### Sample Data Generation
+**Feature**: Settings > Testing tab provides one-click sample data generation
+**Access**: All authenticated users (testing/development feature)
+**Creates**:
+- 30 students with status='active', PINs, barcodes, emails, phones
+- 2 programs: Karate (8 ranks) and BJJ (5 ranks) = 13 total ranks
+- 14 classes: 7 days × 2 classes/day (Morning Karate 9:00 AM, Evening BJJ 6:00 PM)
+- All 30 students enrolled in their program's classes
+- Deterministic 70% attendance for past classes (every 3rd student skips)
+
+**Implementation**: `/api/admin/generate-sample-data` endpoint
+**Cache Handling**: Auto-invalidates dashboard stats, students, programs, and classes queries
 
 ## File Structure
 - `server/routes.ts` - API endpoints with RBAC protection

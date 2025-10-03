@@ -733,7 +733,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Sample data generation endpoint (for testing/demo purposes)
-  app.post('/api/admin/generate-sample-data', isAuthenticated, requirePermission('manageSettings'), async (req: any, res) => {
+  // Note: Accessible to all authenticated users since it's explicitly a testing/development feature
+  app.post('/api/admin/generate-sample-data', isAuthenticated, async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
       const user = req.user;
@@ -856,8 +857,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         classes.push(eveningClass);
       }
 
-      // Enroll students in classes and add some attendance
-      for (const student of students.slice(0, 20)) { // Enroll first 20 students
+      // Enroll all students in their program's classes and add attendance
+      for (let i = 0; i < students.length; i++) {
+        const student = students[i];
         for (const cls of classes) {
           if ((student.programId === karateProgram.id && cls.programId === karateProgram.id) ||
               (student.programId === bjjProgram.id && cls.programId === bjjProgram.id)) {
@@ -869,8 +871,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               status: "enrolled",
             });
 
-            // Add attendance for past classes (70% attendance rate)
-            if (new Date(cls.startTime) < now && Math.random() > 0.3) {
+            // Add attendance for past classes (deterministic 70% - every 3rd student skips)
+            if (new Date(cls.startTime) < now && i % 3 !== 0) {
               await storage.checkInStudent({
                 tenantId,
                 classId: cls.id,

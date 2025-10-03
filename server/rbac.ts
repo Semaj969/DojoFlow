@@ -69,14 +69,11 @@ export type Permission = keyof typeof permissions;
  */
 async function getUserRole(req: any): Promise<UserRole | null> {
   if (!req.user?.claims?.sub) {
-    console.log("No user claims in request");
     return null;
   }
   
   const userId = req.user.claims.sub;
   const user = await storage.getUserById(userId);
-  
-  console.log(`getUserRole: userId=${userId}, user role=${user?.role}, user exists=${!!user}`);
   
   return user?.role as UserRole || null;
 }
