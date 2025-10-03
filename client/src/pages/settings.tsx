@@ -56,7 +56,7 @@ export default function Settings() {
     queryKey: ["/api/settings"],
   });
 
-  const { data: allUsers = [], isLoading: usersLoading } = useQuery({
+  const { data: allUsers = [], isLoading: usersLoading } = useQuery<any[]>({
     queryKey: ["/api/users"],
   });
 
