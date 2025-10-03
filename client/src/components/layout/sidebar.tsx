@@ -14,12 +14,14 @@ import {
   Megaphone, 
   Settings,
   LogOut,
-  Sparkles
+  Sparkles,
+  TrendingUp
 } from "lucide-react";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Students", href: "/students", icon: Users },
+  { name: "Student Progress", href: "/student-progress", icon: TrendingUp },
   { name: "Classes", href: "/classes", icon: Calendar },
   { name: "Kiosk Check-In", href: "/kiosk", icon: Laptop },
   { 

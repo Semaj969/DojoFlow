@@ -18,6 +18,7 @@ import Media from "@/pages/media";
 import Announcements from "@/pages/announcements";
 import Settings from "@/pages/settings";
 import AISuggestions from "@/pages/ai-suggestions";
+import StudentProgress from "@/pages/student-progress";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -38,6 +39,7 @@ function Router() {
         <>
           <Route path="/" component={Dashboard} />
           <Route path="/students" component={Students} />
+          <Route path="/student-progress" component={StudentProgress} />
           <Route path="/classes" component={Classes} />
           <Route path="/kiosk" component={Kiosk} />
           <Route path="/memberships" component={Memberships} />

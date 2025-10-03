@@ -192,14 +192,46 @@ export class DatabaseStorage implements IStorage {
   }
   
   // Student operations
-  async getStudents(tenantId: string, limit = 50, offset = 0): Promise<Student[]> {
-    return await db
-      .select()
+  async getStudents(tenantId: string, limit = 50, offset = 0): Promise<any[]> {
+    const results = await db
+      .select({
+        id: students.id,
+        tenantId: students.tenantId,
+        firstName: students.firstName,
+        lastName: students.lastName,
+        email: students.email,
+        phone: students.phone,
+        dateOfBirth: students.dateOfBirth,
+        pin: students.pin,
+        barcode: students.barcode,
+        guardianId: students.guardianId,
+        currentRankId: students.currentRankId,
+        programId: students.programId,
+        status: students.status,
+        emergencyContact: students.emergencyContact,
+        createdAt: students.createdAt,
+        updatedAt: students.updatedAt,
+        currentRank: {
+          id: ranks.id,
+          name: ranks.name,
+          color: ranks.color,
+          order: ranks.order,
+        },
+        program: {
+          id: programs.id,
+          name: programs.name,
+          color: programs.color,
+        },
+      })
       .from(students)
+      .leftJoin(ranks, eq(students.currentRankId, ranks.id))
+      .leftJoin(programs, eq(students.programId, programs.id))
       .where(eq(students.tenantId, tenantId))
       .orderBy(desc(students.createdAt))
       .limit(limit)
       .offset(offset);
+    
+    return results;
   }
   
   async getStudent(tenantId: string, studentId: string): Promise<Student | undefined> {

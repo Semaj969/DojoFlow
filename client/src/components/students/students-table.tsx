@@ -43,10 +43,10 @@ export default function StudentsTable({ students }: StudentsTableProps) {
               Contact
             </th>
             <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Age
+              Belt/Rank
             </th>
             <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              PIN
+              Age
             </th>
             <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Status
@@ -98,18 +98,36 @@ export default function StudentsTable({ students }: StudentsTableProps) {
                 </td>
                 
                 <td className="px-6 py-4">
+                  {student.currentRank ? (
+                    <div className="flex items-center gap-2" data-testid={`belt-${student.id}`}>
+                      <div 
+                        className="w-6 h-6 rounded-full border-2 border-border shadow-sm" 
+                        style={{ backgroundColor: student.currentRank.color }}
+                        data-testid={`belt-color-${student.id}`}
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-foreground">
+                          {student.currentRank.name}
+                        </div>
+                        {student.program && (
+                          <div className="text-xs text-muted-foreground">
+                            {student.program.name}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Unranked</span>
+                  )}
+                </td>
+                
+                <td className="px-6 py-4">
                   <span className="text-sm text-foreground">
                     {age ? `${age} years` : 'N/A'}
                   </span>
                   {age && age < 18 && (
                     <div className="text-xs text-muted-foreground">Minor</div>
                   )}
-                </td>
-                
-                <td className="px-6 py-4">
-                  <span className="text-sm font-mono text-foreground">
-                    {student.pin || 'Not set'}
-                  </span>
                 </td>
                 
                 <td className="px-6 py-4">
