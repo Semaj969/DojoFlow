@@ -10,12 +10,14 @@ import Sidebar from "@/components/layout/sidebar";
 import TopBar from "@/components/layout/topbar";
 import StudentForm from "@/components/students/student-form";
 import StudentsTable from "@/components/students/students-table";
-import { Plus, Search, Download } from "lucide-react";
+import ImportStudentsDialog from "@/components/students/import-students-dialog";
+import { Plus, Search, Download, Upload } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 export default function Students() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -80,6 +82,14 @@ export default function Students() {
                     <Download className="h-4 w-4 mr-2" />
                     Export
                   </Button>
+                  <Button 
+                    variant="outline"
+                    onClick={() => setIsImportDialogOpen(true)}
+                    data-testid="button-import-students"
+                  >
+                    <Upload className="h-4 w-4 mr-2" />
+                    Import CSV
+                  </Button>
                   <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
                     <DialogTrigger asChild>
                       <Button data-testid="button-add-student">
@@ -138,6 +148,11 @@ export default function Students() {
             </CardContent>
           </Card>
         </div>
+
+        <ImportStudentsDialog
+          open={isImportDialogOpen}
+          onOpenChange={setIsImportDialogOpen}
+        />
       </main>
     </div>
   );

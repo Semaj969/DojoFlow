@@ -167,6 +167,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post('/api/students/import', isAuthenticated, requirePermission('manageStudents'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const { students } = req.body;
+      
+      if (!Array.isArray(students) || students.length === 0) {
+        return res.status(400).json({ message: "Invalid import data" });
+      }
+
+      let imported = 0;
+      const errors = [];
+
+      for (const studentData of students) {
+        try {
+          const validatedData = insertStudentSchema.parse({ ...studentData, tenantId });
+          await storage.createStudent(validatedData);
+          imported++;
+        } catch (error: any) {
+          errors.push({ student: studentData, error: error.message });
+        }
+      }
+
+      res.json({ 
+        imported, 
+        total: students.length, 
+        errors: errors.length > 0 ? errors : undefined 
+      });
+    } catch (error) {
+      console.error("Error importing students:", error);
+      res.status(500).json({ message: "Failed to import students" });
+    }
+  });
+
   // Program routes
   app.get('/api/programs', isAuthenticated, requirePermission('viewPrograms'), async (req: any, res) => {
     try {
