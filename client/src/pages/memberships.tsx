@@ -11,11 +11,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useToast } from "@/hooks/use-toast";
 import Sidebar from "@/components/layout/sidebar";
 import TopBar from "@/components/layout/topbar";
-import { Plus, CreditCard, Users, Check } from "lucide-react";
+import { Plus, CreditCard, Users, Check, UserPlus, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 export default function Memberships() {
   const [isAddPlanDialogOpen, setIsAddPlanDialogOpen] = useState(false);
+  const [membersDialogPlan, setMembersDialogPlan] = useState<any>(null);
+  const [assignDialogPlan, setAssignDialogPlan] = useState<any>(null);
+  const [selectedStudent, setSelectedStudent] = useState("");
+  
   const [planData, setPlanData] = useState({
     name: "",
     description: "",
@@ -31,11 +35,21 @@ export default function Memberships() {
     queryKey: ['/api/membership-plans'],
   });
 
+  const { data: students } = useQuery({
+    queryKey: ['/api/students'],
+    enabled: !!assignDialogPlan,
+  });
+
+  const { data: planMembers, isLoading: isLoadingMembers } = useQuery({
+    queryKey: ['/api/membership-plans', membersDialogPlan?.id, 'members'],
+    enabled: !!membersDialogPlan,
+  });
+
   const addPlanMutation = useMutation({
     mutationFn: async (planData: any) => {
       return apiRequest('POST', '/api/membership-plans', {
         ...planData,
-        priceCents: parseInt(planData.priceCents) * 100, // Convert dollars to cents
+        priceCents: parseInt(planData.priceCents) * 100,
         classLimit: planData.classLimit ? parseInt(planData.classLimit) : null,
       });
     },
@@ -57,6 +71,42 @@ export default function Memberships() {
     },
   });
 
+  const assignMemberMutation = useMutation({
+    mutationFn: async ({ studentId, planId }: { studentId: string, planId: string }) => {
+      const response = await fetch('/api/memberships', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ studentId, planId }),
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to assign student to plan');
+      }
+      
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/membership-plans'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/membership-plans', assignDialogPlan?.id, 'members'] });
+      setAssignDialogPlan(null);
+      setSelectedStudent("");
+      toast({
+        title: "Success",
+        description: "Student assigned to plan successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleAddPlan = (e: React.FormEvent) => {
     e.preventDefault();
     if (!planData.name || !planData.priceCents) {
@@ -68,6 +118,21 @@ export default function Memberships() {
       return;
     }
     addPlanMutation.mutate(planData);
+  };
+
+  const handleAssignStudent = () => {
+    if (!selectedStudent) {
+      toast({
+        title: "Error",
+        description: "Please select a student",
+        variant: "destructive",
+      });
+      return;
+    }
+    assignMemberMutation.mutate({ 
+      studentId: selectedStudent, 
+      planId: assignDialogPlan.id 
+    });
   };
 
   return (
@@ -267,15 +332,17 @@ export default function Memberships() {
                     <div className="mt-4 flex gap-2">
                       <Button 
                         variant="outline" 
-                        size="sm" 
-                        className="flex-1"
-                        data-testid={`button-edit-${plan.id}`}
+                        size="sm"
+                        onClick={() => setAssignDialogPlan(plan)}
+                        data-testid={`button-assign-${plan.id}`}
                       >
-                        Edit
+                        <UserPlus className="h-4 w-4 mr-1" />
+                        Assign
                       </Button>
                       <Button 
                         variant="outline" 
                         size="sm"
+                        onClick={() => setMembersDialogPlan(plan)}
                         data-testid={`button-members-${plan.id}`}
                       >
                         <Users className="h-4 w-4" />
@@ -302,6 +369,105 @@ export default function Memberships() {
           )}
         </div>
       </main>
+
+      {/* Members Dialog */}
+      <Dialog open={!!membersDialogPlan} onOpenChange={() => setMembersDialogPlan(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Plan Members - {membersDialogPlan?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {isLoadingMembers ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="animate-pulse h-16 bg-muted rounded"></div>
+                ))}
+              </div>
+            ) : planMembers && planMembers.length > 0 ? (
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {planMembers.map((membership: any) => (
+                  <Card key={membership.id} data-testid={`member-${membership.studentId}`}>
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">
+                            {membership.student?.firstName} {membership.student?.lastName}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {membership.student?.email}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Active until {new Date(membership.currentPeriodEnd).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <Badge variant="secondary">{membership.status}</Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <Users className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
+                <p className="text-muted-foreground">No members assigned to this plan yet</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Student Dialog */}
+      <Dialog open={!!assignDialogPlan} onOpenChange={() => { setAssignDialogPlan(null); setSelectedStudent(""); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Student to {assignDialogPlan?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="student">Select Student</Label>
+              <Select value={selectedStudent} onValueChange={setSelectedStudent}>
+                <SelectTrigger data-testid="select-student">
+                  <SelectValue placeholder="Choose a student" />
+                </SelectTrigger>
+                <SelectContent>
+                  {students?.map((student: any) => (
+                    <SelectItem key={student.id} value={student.id}>
+                      {student.firstName} {student.lastName} - {student.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="bg-muted p-4 rounded-lg space-y-2">
+              <h4 className="font-medium">Plan Details</h4>
+              <p className="text-sm text-muted-foreground">
+                <strong>Price:</strong> ${(assignDialogPlan?.priceCents / 100).toFixed(2)}/{assignDialogPlan?.interval}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                <strong>Classes:</strong> {assignDialogPlan?.classLimit ? `${assignDialogPlan.classLimit} per ${assignDialogPlan.interval}` : 'Unlimited'}
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-4">
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => { setAssignDialogPlan(null); setSelectedStudent(""); }}
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleAssignStudent}
+                disabled={assignMemberMutation.isPending || !selectedStudent}
+                data-testid="button-confirm-assign"
+              >
+                {assignMemberMutation.isPending ? 'Assigning...' : 'Assign Student'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

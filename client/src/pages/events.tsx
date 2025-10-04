@@ -38,6 +38,8 @@ export default function Events() {
     mutationFn: async (eventData: any) => {
       return apiRequest('POST', '/api/events', {
         ...eventData,
+        startAt: new Date(eventData.startAt),
+        endAt: new Date(eventData.endAt),
         capacity: eventData.capacity ? parseInt(eventData.capacity) : null,
         priceCents: eventData.priceCents ? parseInt(eventData.priceCents) * 100 : 0,
       });
@@ -90,6 +92,8 @@ export default function Events() {
         return Users;
       case 'tournament':
         return Trophy;
+      case 'open_mat':
+        return Users;
       default:
         return Calendar;
     }
@@ -103,6 +107,8 @@ export default function Events() {
         return <Badge className="bg-accent text-accent-foreground">Seminar</Badge>;
       case 'tournament':
         return <Badge className="bg-chart-3 text-chart-3-foreground">Tournament</Badge>;
+      case 'open_mat':
+        return <Badge className="bg-chart-4 text-chart-4-foreground">Open Mat</Badge>;
       default:
         return <Badge variant="secondary">{type}</Badge>;
     }
@@ -164,6 +170,7 @@ export default function Events() {
                           <SelectItem value="seminar">Seminar</SelectItem>
                           <SelectItem value="belt_test">Belt Test</SelectItem>
                           <SelectItem value="tournament">Tournament</SelectItem>
+                          <SelectItem value="open_mat">Open Mat</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

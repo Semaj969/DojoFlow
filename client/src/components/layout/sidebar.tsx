@@ -70,16 +70,26 @@ export default function Sidebar() {
   });
 
   const gymName = settings?.schoolName || "DōjōFlow";
+  const gymLogo = settings?.logoUrl;
 
   return (
     <aside className="sidebar w-64 bg-sidebar border-r border-sidebar-border flex-shrink-0 flex flex-col">
       {/* Logo & Tenant Info */}
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-sidebar-primary rounded-lg flex items-center justify-center">
-            <svg className="w-6 h-6 text-sidebar-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z"/>
-            </svg>
+          <div className="w-10 h-10 bg-sidebar-primary rounded-lg flex items-center justify-center overflow-hidden">
+            {gymLogo ? (
+              <img 
+                src={gymLogo} 
+                alt={`${gymName} Logo`} 
+                className="w-full h-full object-contain"
+                data-testid="img-sidebar-logo"
+              />
+            ) : (
+              <svg className="w-6 h-6 text-sidebar-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z"/>
+              </svg>
+            )}
           </div>
           <div>
             <h1 className="font-bold text-lg text-sidebar-foreground" data-testid="text-gym-name">{gymName}</h1>

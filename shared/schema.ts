@@ -57,6 +57,7 @@ export const tenantSettings = pgTable("tenant_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").notNull().unique(),
   schoolName: varchar("school_name"),
+  logoUrl: text("logo_url"),
   address: text("address"),
   phone: varchar("phone"),
   email: varchar("email"),

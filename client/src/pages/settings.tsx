@@ -68,6 +68,7 @@ export default function Settings() {
   const [settings, setSettings] = useState({
     general: {
       schoolName: "",
+      logoUrl: "",
       address: "",
       phone: "",
       email: "",
@@ -99,6 +100,7 @@ export default function Settings() {
       setSettings({
         general: {
           schoolName: backendSettings.schoolName || "",
+          logoUrl: backendSettings.logoUrl || "",
           address: backendSettings.address || "",
           phone: backendSettings.phone || "",
           email: backendSettings.email || "",
@@ -131,6 +133,7 @@ export default function Settings() {
     mutationFn: async (settingsData: any) => {
       const flatSettings = {
         schoolName: settingsData.general.schoolName,
+        logoUrl: settingsData.general.logoUrl,
         address: settingsData.general.address,
         phone: settingsData.general.phone,
         email: settingsData.general.email,
@@ -252,6 +255,31 @@ export default function Settings() {
         [key]: value
       }
     }));
+  };
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        toast({
+          title: "Error",
+          description: "Logo file must be less than 2MB",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        updateSetting("general", "logoUrl", base64String);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemoveLogo = () => {
+    updateSetting("general", "logoUrl", "");
   };
 
   const generateSampleDataMutation = useMutation({
@@ -376,6 +404,65 @@ export default function Settings() {
                           data-testid="input-contact-email"
                         />
                       </div>
+                    </div>
+
+                    <div>
+                      <Label>School Logo</Label>
+                      <div className="mt-2 flex items-center gap-4">
+                        {settings.general.logoUrl ? (
+                          <div className="flex items-center gap-4">
+                            <div className="w-20 h-20 border-2 border-border rounded-lg flex items-center justify-center bg-muted overflow-hidden">
+                              <img 
+                                src={settings.general.logoUrl} 
+                                alt="School Logo" 
+                                className="max-w-full max-h-full object-contain"
+                                data-testid="img-school-logo"
+                              />
+                            </div>
+                            <div className="flex gap-2">
+                              <Button 
+                                type="button" 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => document.getElementById('logo-upload')?.click()}
+                                data-testid="button-change-logo"
+                              >
+                                Change Logo
+                              </Button>
+                              <Button 
+                                type="button" 
+                                variant="outline" 
+                                size="sm"
+                                onClick={handleRemoveLogo}
+                                data-testid="button-remove-logo"
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <Button 
+                            type="button" 
+                            variant="outline"
+                            onClick={() => document.getElementById('logo-upload')?.click()}
+                            data-testid="button-upload-logo"
+                          >
+                            <Building className="h-4 w-4 mr-2" />
+                            Upload Logo
+                          </Button>
+                        )}
+                        <input
+                          id="logo-upload"
+                          type="file"
+                          accept="image/*"
+                          onChange={handleLogoUpload}
+                          className="hidden"
+                          data-testid="input-logo-file"
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Recommended: Square image, max 2MB (PNG, JPG, SVG)
+                      </p>
                     </div>
 
                     <div>

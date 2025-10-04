@@ -110,6 +110,7 @@ export interface IStorage {
   getMembershipPlans(tenantId: string): Promise<MembershipPlan[]>;
   createMembershipPlan(plan: InsertMembershipPlan): Promise<MembershipPlan>;
   getStudentMembership(tenantId: string, studentId: string): Promise<Membership | undefined>;
+  getPlanMemberships(tenantId: string, planId: string): Promise<Membership[]>;
   createMembership(membership: InsertMembership): Promise<Membership>;
   updateMembership(tenantId: string, membershipId: string, updates: Partial<InsertMembership>): Promise<Membership>;
   
@@ -570,6 +571,18 @@ export class DatabaseStorage implements IStorage {
       ))
       .limit(1);
     return membership;
+  }
+  
+  async getPlanMemberships(tenantId: string, planId: string): Promise<Membership[]> {
+    return await db
+      .select()
+      .from(memberships)
+      .where(and(
+        eq(memberships.tenantId, tenantId),
+        eq(memberships.planId, planId),
+        eq(memberships.status, "active")
+      ))
+      .orderBy(memberships.createdAt);
   }
   
   async createMembership(membership: InsertMembership): Promise<Membership> {

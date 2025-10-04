@@ -435,6 +435,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/membership-plans/:planId/members', isAuthenticated, requirePermission('viewMemberships'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const planId = req.params.planId;
+      const memberships = await storage.getPlanMemberships(tenantId, planId);
+      
+      const membershipsWithStudents = await Promise.all(
+        memberships.map(async (membership) => {
+          const student = await storage.getStudent(tenantId, membership.studentId);
+          return { ...membership, student };
+        })
+      );
+      
+      res.json(membershipsWithStudents);
+    } catch (error) {
+      console.error("Error fetching plan members:", error);
+      res.status(500).json({ message: "Failed to fetch plan members" });
+    }
+  });
+
+  app.post('/api/memberships', isAuthenticated, requirePermission('manageMemberships'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      const { studentId, planId } = req.body;
+      
+      if (!studentId || !planId) {
+        return res.status(400).json({ message: "Student ID and Plan ID are required" });
+      }
+
+      const student = await storage.getStudent(tenantId, studentId);
+      if (!student) {
+        return res.status(404).json({ message: "Student not found or does not belong to your organization" });
+      }
+
+      const plans = await storage.getMembershipPlans(tenantId);
+      const selectedPlan = plans.find(p => p.id === planId);
+      if (!selectedPlan) {
+        return res.status(404).json({ message: "Plan not found or does not belong to your organization" });
+      }
+
+      const existingMembership = await storage.getStudentMembership(tenantId, studentId);
+      if (existingMembership) {
+        return res.status(409).json({ message: "Student already has an active membership" });
+      }
+
+      const now = new Date();
+      const periodEnd = new Date();
+      periodEnd.setMonth(periodEnd.getMonth() + (selectedPlan.interval === 'year' ? 12 : 1));
+
+      const membership = await storage.createMembership({
+        tenantId,
+        studentId,
+        planId,
+        status: "active",
+        currentPeriodStart: now,
+        currentPeriodEnd: periodEnd,
+      });
+
+      res.json(membership);
+    } catch (error) {
+      console.error("Error creating membership:", error);
+      res.status(500).json({ message: "Failed to create membership" });
+    }
+  });
+
   // Stripe billing routes
   if (stripe) {
     app.post('/api/billing/create-subscription', isAuthenticated, requirePermission('manageBilling'), async (req: any, res) => {
@@ -540,7 +605,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/events', isAuthenticated, requirePermission('manageEvents'), async (req: any, res) => {
     try {
       const tenantId = await getUserTenant(req);
-      const eventData = insertEventSchema.parse({ ...req.body, tenantId });
+      const eventData = insertEventSchema.parse({ 
+        ...req.body, 
+        tenantId,
+        startAt: new Date(req.body.startAt),
+        endAt: new Date(req.body.endAt)
+      });
       const event = await storage.createEvent(eventData);
       res.json(event);
     } catch (error) {
