@@ -33,11 +33,9 @@ export default function AttendanceDialog({ classData, open, onOpenChange }: Atte
 
   const checkInMutation = useMutation({
     mutationFn: async (studentId: string) => {
-      const tenantSlug = window.location.hostname.split('.')[0];
       return apiRequest("POST", "/api/attendance/checkin", {
         classId: classData.id,
         studentId,
-        tenantSlug,
         method: "manual",
       });
     },
@@ -59,12 +57,10 @@ export default function AttendanceDialog({ classData, open, onOpenChange }: Atte
 
   const bulkCheckInMutation = useMutation({
     mutationFn: async (studentIds: string[]) => {
-      const tenantSlug = window.location.hostname.split('.')[0];
       const promises = studentIds.map(studentId =>
         apiRequest("POST", "/api/attendance/checkin", {
           classId: classData.id,
           studentId,
-          tenantSlug,
           method: "bulk",
         })
       );

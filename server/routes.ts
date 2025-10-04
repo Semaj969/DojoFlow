@@ -345,24 +345,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Attendance routes
-  app.post('/api/attendance/checkin', async (req, res) => {
+  app.post('/api/attendance/checkin', async (req: any, res) => {
     try {
-      const { pin, barcode, classId, tenantSlug, method = 'kiosk' } = req.body;
+      const { pin, barcode, studentId, classId, tenantSlug, method = 'kiosk' } = req.body;
       
-      if (!tenantSlug) {
-        return res.status(400).json({ message: "Tenant slug is required" });
-      }
+      let tenantId: string;
       
-      const tenant = await storage.getTenant(tenantSlug);
-      if (!tenant) {
-        return res.status(404).json({ message: "Tenant not found" });
+      if (req.isAuthenticated && req.isAuthenticated()) {
+        tenantId = await getUserTenant(req);
+      } else {
+        if (!tenantSlug) {
+          return res.status(400).json({ message: "Tenant slug is required" });
+        }
+        
+        const tenant = await storage.getTenant(tenantSlug);
+        if (!tenant) {
+          return res.status(404).json({ message: "Tenant not found" });
+        }
+        tenantId = tenant.id;
       }
       
       let student;
-      if (pin) {
-        student = await storage.getStudentByPin(tenant.id, pin);
+      if (studentId) {
+        student = await storage.getStudent(tenantId, studentId);
+      } else if (pin) {
+        student = await storage.getStudentByPin(tenantId, pin);
       } else if (barcode) {
-        student = await storage.getStudentByBarcode(tenant.id, barcode);
+        student = await storage.getStudentByBarcode(tenantId, barcode);
       }
       
       if (!student) {
@@ -370,7 +379,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const attendance = await storage.checkInStudent({
-        tenantId: tenant.id,
+        tenantId,
         classId,
         studentId: student.id,
         method,
