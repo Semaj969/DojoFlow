@@ -370,7 +370,9 @@ export default function Programs() {
                         </div>
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Students:</span>
-                          <span className="font-medium">0</span>
+                          <span className="font-medium" data-testid={`student-count-${program.id}`}>
+                            {program.studentCount || 0}
+                          </span>
                         </div>
                       </div>
                       

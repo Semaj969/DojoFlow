@@ -83,6 +83,7 @@ export interface IStorage {
   // Program operations
   getPrograms(tenantId: string): Promise<Program[]>;
   createProgram(program: InsertProgram): Promise<Program>;
+  getProgramStudentCounts(tenantId: string): Promise<Record<string, number>>;
   
   // Rank operations
   getRanks(tenantId: string, programId?: string): Promise<Rank[]>;
@@ -122,6 +123,7 @@ export interface IStorage {
   // Event operations
   getEvents(tenantId: string, upcoming?: boolean): Promise<Event[]>;
   createEvent(event: InsertEvent): Promise<Event>;
+  updateEvent(tenantId: string, eventId: string, updates: Partial<InsertEvent>): Promise<Event>;
   registerForEvent(registration: InsertRegistration): Promise<Registration>;
   getEventRegistrations(tenantId: string, eventId: string): Promise<Registration[]>;
   
@@ -344,6 +346,29 @@ export class DatabaseStorage implements IStorage {
   async createProgram(program: InsertProgram): Promise<Program> {
     const [newProgram] = await db.insert(programs).values(program).returning();
     return newProgram;
+  }
+
+  async getProgramStudentCounts(tenantId: string): Promise<Record<string, number>> {
+    const results = await db
+      .select({
+        programId: students.programId,
+        count: sql<number>`cast(count(*) as integer)`,
+      })
+      .from(students)
+      .where(and(
+        eq(students.tenantId, tenantId),
+        eq(students.status, 'active'),
+        sql`${students.programId} IS NOT NULL`
+      ))
+      .groupBy(students.programId);
+    
+    const counts: Record<string, number> = {};
+    for (const row of results) {
+      if (row.programId) {
+        counts[row.programId] = row.count;
+      }
+    }
+    return counts;
   }
   
   // Rank operations
@@ -645,6 +670,15 @@ export class DatabaseStorage implements IStorage {
   async createEvent(event: InsertEvent): Promise<Event> {
     const [newEvent] = await db.insert(events).values(event).returning();
     return newEvent;
+  }
+
+  async updateEvent(tenantId: string, eventId: string, updates: Partial<InsertEvent>): Promise<Event> {
+    const [event] = await db
+      .update(events)
+      .set(updates)
+      .where(and(eq(events.tenantId, tenantId), eq(events.id, eventId)))
+      .returning();
+    return event;
   }
   
   async registerForEvent(registration: InsertRegistration): Promise<Registration> {

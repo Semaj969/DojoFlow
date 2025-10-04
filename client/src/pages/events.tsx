@@ -16,7 +16,20 @@ import { apiRequest } from "@/lib/queryClient";
 
 export default function Events() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isManageDialogOpen, setIsManageDialogOpen] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [eventData, setEventData] = useState({
+    type: "",
+    title: "",
+    description: "",
+    startAt: "",
+    endAt: "",
+    location: "",
+    capacity: "",
+    priceCents: "",
+  });
+  const [editEventData, setEditEventData] = useState({
     type: "",
     title: "",
     description: "",
@@ -71,6 +84,54 @@ export default function Events() {
     },
   });
 
+  const updateEventMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      const payload: any = {
+        type: data.type,
+        title: data.title,
+        description: data.description,
+        location: data.location,
+        startAt: new Date(data.startAt),
+        endAt: new Date(data.endAt),
+      };
+      
+      if (data.capacity && data.capacity.trim() !== '') {
+        payload.capacity = parseInt(data.capacity);
+      } else {
+        payload.capacity = null;
+      }
+      
+      if (data.priceCents && data.priceCents.trim() !== '') {
+        payload.priceCents = Math.round(parseFloat(data.priceCents) * 100);
+      } else {
+        payload.priceCents = 0;
+      }
+      
+      return apiRequest('PATCH', `/api/events/${id}`, payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/events'] });
+      setIsEditDialogOpen(false);
+      setSelectedEvent(null);
+      toast({
+        title: "Success",
+        description: "Event updated successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to update event",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const { data: registrations } = useQuery({
+    queryKey: ['/api/events', selectedEvent?.id, 'registrations'],
+    enabled: !!selectedEvent?.id && isManageDialogOpen,
+  });
+
   const handleAddEvent = (e: React.FormEvent) => {
     e.preventDefault();
     if (!eventData.type || !eventData.title || !eventData.startAt || !eventData.endAt) {
@@ -82,6 +143,41 @@ export default function Events() {
       return;
     }
     addEventMutation.mutate(eventData);
+  };
+
+  const handleEditEvent = (event: any) => {
+    setSelectedEvent(event);
+    const startAt = new Date(event.startAt);
+    const endAt = new Date(event.endAt);
+    setEditEventData({
+      type: event.type,
+      title: event.title,
+      description: event.description || "",
+      startAt: startAt.toISOString().slice(0, 16),
+      endAt: endAt.toISOString().slice(0, 16),
+      location: event.location || "",
+      capacity: event.capacity?.toString() || "",
+      priceCents: event.priceCents ? (event.priceCents / 100).toString() : "",
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const handleUpdateEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editEventData.type || !editEventData.title || !editEventData.startAt || !editEventData.endAt) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateEventMutation.mutate({ id: selectedEvent.id, data: editEventData });
+  };
+
+  const handleManageEvent = (event: any) => {
+    setSelectedEvent(event);
+    setIsManageDialogOpen(true);
   };
 
   const getEventTypeIcon = (type: string) => {
@@ -373,6 +469,10 @@ export default function Events() {
                             variant="outline" 
                             size="sm" 
                             className="flex-1"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditEvent(event);
+                            }}
                             data-testid={`button-edit-${event.id}`}
                           >
                             Edit
@@ -380,6 +480,10 @@ export default function Events() {
                           <Button 
                             size="sm" 
                             className="flex-1"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleManageEvent(event);
+                            }}
                             data-testid={`button-manage-${event.id}`}
                           >
                             Manage
@@ -459,6 +563,181 @@ export default function Events() {
           )}
         </div>
       </main>
+
+      {/* Edit Event Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Event</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleUpdateEvent} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="edit-type">Event Type *</Label>
+                <Select 
+                  value={editEventData.type} 
+                  onValueChange={(value) => setEditEventData({ ...editEventData, type: value })}
+                  required
+                >
+                  <SelectTrigger data-testid="select-edit-event-type">
+                    <SelectValue placeholder="Select event type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="seminar">Seminar</SelectItem>
+                    <SelectItem value="belt_test">Belt Test</SelectItem>
+                    <SelectItem value="tournament">Tournament</SelectItem>
+                    <SelectItem value="open_mat">Open Mat</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="edit-title">Event Title *</Label>
+                <Input
+                  id="edit-title"
+                  value={editEventData.title}
+                  onChange={(e) => setEditEventData({ ...editEventData, title: e.target.value })}
+                  placeholder="e.g., Monthly Belt Promotion"
+                  required
+                  data-testid="input-edit-event-title"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                value={editEventData.description}
+                onChange={(e) => setEditEventData({ ...editEventData, description: e.target.value })}
+                placeholder="Event details and requirements..."
+                data-testid="input-edit-event-description"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="edit-startAt">Start Date & Time *</Label>
+                <Input
+                  id="edit-startAt"
+                  type="datetime-local"
+                  value={editEventData.startAt}
+                  onChange={(e) => setEditEventData({ ...editEventData, startAt: e.target.value })}
+                  required
+                  data-testid="input-edit-event-start"
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-endAt">End Date & Time *</Label>
+                <Input
+                  id="edit-endAt"
+                  type="datetime-local"
+                  value={editEventData.endAt}
+                  onChange={(e) => setEditEventData({ ...editEventData, endAt: e.target.value })}
+                  required
+                  data-testid="input-edit-event-end"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="edit-location">Location</Label>
+                <Input
+                  id="edit-location"
+                  value={editEventData.location}
+                  onChange={(e) => setEditEventData({ ...editEventData, location: e.target.value })}
+                  placeholder="e.g., Main Mat, Conference Room"
+                  data-testid="input-edit-event-location"
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-capacity">Capacity (optional)</Label>
+                <Input
+                  id="edit-capacity"
+                  type="number"
+                  min="1"
+                  value={editEventData.capacity}
+                  onChange={(e) => setEditEventData({ ...editEventData, capacity: e.target.value })}
+                  placeholder="e.g., 30"
+                  data-testid="input-edit-event-capacity"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="edit-price">Price ($) - Leave empty for free events</Label>
+              <Input
+                id="edit-price"
+                type="number"
+                min="0"
+                step="0.01"
+                value={editEventData.priceCents}
+                onChange={(e) => setEditEventData({ ...editEventData, priceCents: e.target.value })}
+                placeholder="0.00"
+                data-testid="input-edit-event-price"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-4">
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => setIsEditDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={updateEventMutation.isPending}
+                data-testid="button-update-event"
+              >
+                {updateEventMutation.isPending ? 'Updating...' : 'Update Event'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manage Event Registrations Dialog */}
+      <Dialog open={isManageDialogOpen} onOpenChange={setIsManageDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Manage Event Registrations - {selectedEvent?.title}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {selectedEvent?.capacity ? `${registrations?.length || 0} / ${selectedEvent.capacity} spots filled` : `${registrations?.length || 0} registrations`}
+                </p>
+              </div>
+            </div>
+
+            {registrations && registrations.length > 0 ? (
+              <div className="border rounded-lg divide-y">
+                {registrations.map((registration: any) => (
+                  <div key={registration.id} className="p-4 flex items-center justify-between" data-testid={`registration-${registration.id}`}>
+                    <div>
+                      <p className="font-medium">{registration.student?.firstName} {registration.student?.lastName}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Registered {new Date(registration.registeredAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <Badge variant={registration.status === 'confirmed' ? 'default' : 'secondary'}>
+                      {registration.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <Users className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                <p>No registrations yet</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

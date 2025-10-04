@@ -206,7 +206,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const tenantId = await getUserTenant(req);
       const programs = await storage.getPrograms(tenantId);
-      res.json(programs);
+      const studentCounts = await storage.getProgramStudentCounts(tenantId);
+      
+      const programsWithCounts = programs.map(program => ({
+        ...program,
+        studentCount: studentCounts[program.id] || 0
+      }));
+      
+      res.json(programsWithCounts);
     } catch (error) {
       console.error("Error fetching programs:", error);
       res.status(500).json({ message: "Failed to fetch programs" });
@@ -616,6 +623,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating event:", error);
       res.status(500).json({ message: "Failed to create event" });
+    }
+  });
+
+  app.patch('/api/events/:eventId', isAuthenticated, requirePermission('manageEvents'), async (req: any, res) => {
+    try {
+      const tenantId = await getUserTenant(req);
+      
+      const updates: any = {};
+      if (req.body.type !== undefined) updates.type = req.body.type;
+      if (req.body.title !== undefined) updates.title = req.body.title;
+      if (req.body.description !== undefined) updates.description = req.body.description;
+      if (req.body.location !== undefined) updates.location = req.body.location;
+      
+      if (req.body.startAt) {
+        updates.startAt = new Date(req.body.startAt);
+      }
+      if (req.body.endAt) {
+        updates.endAt = new Date(req.body.endAt);
+      }
+      if (req.body.capacity !== undefined && req.body.capacity !== null && req.body.capacity !== '') {
+        updates.capacity = typeof req.body.capacity === 'number' ? req.body.capacity : parseInt(req.body.capacity);
+      }
+      if (req.body.priceCents !== undefined && req.body.priceCents !== null && req.body.priceCents !== '') {
+        updates.priceCents = typeof req.body.priceCents === 'number' ? req.body.priceCents : parseInt(req.body.priceCents);
+      }
+      
+      const event = await storage.updateEvent(tenantId, req.params.eventId, updates);
+      if (!event) {
+        return res.status(404).json({ message: "Event not found" });
+      }
+      res.json(event);
+    } catch (error) {
+      console.error("Error updating event:", error);
+      res.status(500).json({ message: "Failed to update event" });
     }
   });
 
