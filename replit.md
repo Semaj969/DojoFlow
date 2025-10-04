@@ -166,6 +166,15 @@ The application integrates OpenAI GPT-5 for intelligent business recommendations
 - All other endpoints require authentication + appropriate permissions
 - Stripe webhook endpoint bypasses auth but validates signatures
 
+## Integrations
+### Configured
+- **Resend** (Email): Set up for transactional emails and notifications (connection:conn_resend_01K6PWE9Z7716Y1A56RP7HV8XA)
+- **Object Storage**: Blueprint added for media library (needs bucket setup via Object Storage pane)
+
+### Pending User Setup
+- **Twilio** (SMS): User dismissed during setup - if needed, user should configure via integrations or provide API credentials as secrets
+- **Cloud Storage Connectors**: Microsoft (Outlook, OneDrive, SharePoint), Google (Gmail, Drive), Dropbox, Box - buttons in Settings > Integrations tab return 404 (need proper integration flow implementation)
+
 ## Environment Variables
 Required:
 - `DATABASE_URL` - PostgreSQL connection string
@@ -173,6 +182,10 @@ Required:
 - `STRIPE_SECRET_KEY` - Stripe API key (for billing)
 - `VITE_STRIPE_PUBLIC_KEY` - Stripe publishable key (frontend)
 - `OPENAI_API_KEY` - OpenAI API key (for AI suggestions)
+
+Optional (for object storage):
+- `PUBLIC_OBJECT_SEARCH_PATHS` - Comma-separated paths for public assets (set after creating bucket)
+- `PRIVATE_OBJECT_DIR` - Directory for private objects (set after creating bucket)
 
 ## Deployment Notes
 - Application runs on port 5000
