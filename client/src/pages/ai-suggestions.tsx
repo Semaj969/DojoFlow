@@ -17,12 +17,15 @@ import {
   MessageSquare,
   Loader2,
   BookOpen,
-  DollarSign
+  DollarSign,
+  Upload,
+  FileText
 } from "lucide-react";
 
 export default function AISuggestions() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("curriculum");
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   
   const [curriculumForm, setCurriculumForm] = useState({
     programName: "",
@@ -107,6 +110,39 @@ export default function AISuggestions() {
     },
   });
 
+  const uploadCurriculumMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const res = await fetch('/api/ai/curriculum-upload', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      
+      if (!res.ok) {
+        throw new Error('Failed to upload curriculum');
+      }
+      
+      return await res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Success",
+        description: "Curriculum uploaded and processed successfully",
+      });
+      setUploadedFile(null);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to process curriculum file",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCurriculumSubmit = () => {
     if (!curriculumForm.programName || !curriculumForm.ageGroup) {
       toast({
@@ -144,6 +180,34 @@ export default function AISuggestions() {
       return;
     }
     adviceMutation.mutate(adviceQuery);
+  };
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const validTypes = ['text/plain', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+      if (!validTypes.includes(file.type) && !file.name.endsWith('.txt') && !file.name.endsWith('.pdf') && !file.name.endsWith('.doc') && !file.name.endsWith('.docx')) {
+        toast({
+          title: "Error",
+          description: "Please upload a .txt, .pdf, .doc, or .docx file",
+          variant: "destructive",
+        });
+        return;
+      }
+      setUploadedFile(file);
+    }
+  };
+
+  const handleUploadSubmit = () => {
+    if (!uploadedFile) {
+      toast({
+        title: "Error",
+        description: "Please select a file to upload",
+        variant: "destructive",
+      });
+      return;
+    }
+    uploadCurriculumMutation.mutate(uploadedFile);
   };
 
   return (
@@ -193,86 +257,150 @@ export default function AISuggestions() {
             </div>
 
             {activeTab === "curriculum" && (
-              <div className="grid md:grid-cols-2 gap-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <BookOpen className="h-5 w-5" />
-                      Generate Curriculum
-                    </CardTitle>
-                    <CardDescription>
-                      Create a structured training curriculum for your programs
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="programName">Program Name</Label>
-                      <Input
-                        id="programName"
-                        placeholder="e.g., Brazilian Jiu-Jitsu, Karate"
-                        value={curriculumForm.programName}
-                        onChange={(e) => setCurriculumForm({ ...curriculumForm, programName: e.target.value })}
-                        data-testid="input-program-name"
-                      />
-                    </div>
+              <div className="space-y-6">
+                <div className="grid md:grid-cols-2 gap-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <BookOpen className="h-5 w-5" />
+                        Generate Curriculum
+                      </CardTitle>
+                      <CardDescription>
+                        Create a structured training curriculum for your programs
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="programName">Program Name</Label>
+                        <Input
+                          id="programName"
+                          placeholder="e.g., Brazilian Jiu-Jitsu, Karate"
+                          value={curriculumForm.programName}
+                          onChange={(e) => setCurriculumForm({ ...curriculumForm, programName: e.target.value })}
+                          data-testid="input-program-name"
+                        />
+                      </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="ageGroup">Age Group</Label>
-                      <Input
-                        id="ageGroup"
-                        placeholder="e.g., Kids 6-12, Adults 18+"
-                        value={curriculumForm.ageGroup}
-                        onChange={(e) => setCurriculumForm({ ...curriculumForm, ageGroup: e.target.value })}
-                        data-testid="input-age-group"
-                      />
-                    </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="ageGroup">Age Group</Label>
+                        <Input
+                          id="ageGroup"
+                          placeholder="e.g., Kids 6-12, Adults 18+"
+                          value={curriculumForm.ageGroup}
+                          onChange={(e) => setCurriculumForm({ ...curriculumForm, ageGroup: e.target.value })}
+                          data-testid="input-age-group"
+                        />
+                      </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="skillLevel">Skill Level</Label>
-                      <Select
-                        value={curriculumForm.skillLevel}
-                        onValueChange={(value) => setCurriculumForm({ ...curriculumForm, skillLevel: value })}
+                      <div className="space-y-2">
+                        <Label htmlFor="skillLevel">Skill Level</Label>
+                        <Select
+                          value={curriculumForm.skillLevel}
+                          onValueChange={(value) => setCurriculumForm({ ...curriculumForm, skillLevel: value })}
+                        >
+                          <SelectTrigger data-testid="select-skill-level">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="beginner">Beginner</SelectItem>
+                            <SelectItem value="intermediate">Intermediate</SelectItem>
+                            <SelectItem value="advanced">Advanced</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="weeks">Number of Weeks</Label>
+                        <Select
+                          value={curriculumForm.weeks}
+                          onValueChange={(value) => setCurriculumForm({ ...curriculumForm, weeks: value })}
+                        >
+                          <SelectTrigger data-testid="select-weeks">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="4">4 weeks</SelectItem>
+                            <SelectItem value="8">8 weeks</SelectItem>
+                            <SelectItem value="12">12 weeks</SelectItem>
+                            <SelectItem value="16">16 weeks</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <Button
+                        onClick={handleCurriculumSubmit}
+                        disabled={curriculumMutation.isPending}
+                        className="w-full"
+                        data-testid="button-generate-curriculum"
                       >
-                        <SelectTrigger data-testid="select-skill-level">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="beginner">Beginner</SelectItem>
-                          <SelectItem value="intermediate">Intermediate</SelectItem>
-                          <SelectItem value="advanced">Advanced</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                        {curriculumMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Generate Curriculum
+                      </Button>
+                    </CardContent>
+                  </Card>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="weeks">Number of Weeks</Label>
-                      <Select
-                        value={curriculumForm.weeks}
-                        onValueChange={(value) => setCurriculumForm({ ...curriculumForm, weeks: value })}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Upload className="h-5 w-5" />
+                        Upload Custom Curriculum
+                      </CardTitle>
+                      <CardDescription>
+                        Upload your existing curriculum for AI-powered cleanup and organization
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="curriculum-file">Curriculum File</Label>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id="curriculum-file"
+                            type="file"
+                            accept=".txt,.pdf,.doc,.docx"
+                            onChange={handleFileUpload}
+                            data-testid="input-curriculum-file"
+                            className="cursor-pointer"
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Supported formats: .txt, .pdf, .doc, .docx
+                        </p>
+                      </div>
+
+                      {uploadedFile && (
+                        <div className="flex items-center gap-2 p-3 border rounded-lg bg-muted/50">
+                          <FileText className="h-5 w-5 text-muted-foreground" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{uploadedFile.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {(uploadedFile.size / 1024).toFixed(2)} KB
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="bg-muted/50 p-3 rounded-lg space-y-2">
+                        <p className="text-sm font-medium">AI will help you:</p>
+                        <ul className="text-sm text-muted-foreground space-y-1">
+                          <li>• Format and structure your curriculum</li>
+                          <li>• Organize content by skill level</li>
+                          <li>• Add detailed technique breakdowns</li>
+                          <li>• Suggest improvements and fill gaps</li>
+                        </ul>
+                      </div>
+
+                      <Button
+                        onClick={handleUploadSubmit}
+                        disabled={!uploadedFile || uploadCurriculumMutation.isPending}
+                        className="w-full"
+                        data-testid="button-upload-curriculum"
                       >
-                        <SelectTrigger data-testid="select-weeks">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="4">4 weeks</SelectItem>
-                          <SelectItem value="8">8 weeks</SelectItem>
-                          <SelectItem value="12">12 weeks</SelectItem>
-                          <SelectItem value="16">16 weeks</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <Button
-                      onClick={handleCurriculumSubmit}
-                      disabled={curriculumMutation.isPending}
-                      className="w-full"
-                      data-testid="button-generate-curriculum"
-                    >
-                      {curriculumMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Generate Curriculum
-                    </Button>
-                  </CardContent>
-                </Card>
+                        {uploadCurriculumMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Process with AI
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </div>
 
                 {curriculumMutation.data && (
                   <Card>
@@ -323,6 +451,28 @@ export default function AISuggestions() {
                               <li key={i}>{criteria}</li>
                             ))}
                           </ul>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {uploadCurriculumMutation.data && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Processed Curriculum</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4" data-testid="upload-curriculum-results">
+                      <div className="prose prose-sm max-w-none">
+                        <div className="whitespace-pre-wrap">{uploadCurriculumMutation.data.organizedContent}</div>
+                      </div>
+                      
+                      {uploadCurriculumMutation.data.improvements && (
+                        <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+                          <h4 className="font-semibold mb-2">AI Suggestions:</h4>
+                          <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                            {uploadCurriculumMutation.data.improvements}
+                          </p>
                         </div>
                       )}
                     </CardContent>

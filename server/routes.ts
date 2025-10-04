@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { requirePermission, requireRole, getCurrentUserRole } from "./rbac";
+import multer from "multer";
 import {
   insertStudentSchema,
   insertGuardianSchema,
@@ -755,6 +756,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error generating personalized advice:", error);
       res.status(500).json({ message: "Failed to generate advice" });
+    }
+  });
+
+  // Configure multer for file uploads
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: 5 * 1024 * 1024, // 5MB limit
+    },
+  });
+
+  app.post('/api/ai/curriculum-upload', isAuthenticated, requirePermission('managePrograms'), upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      console.log('[AI] Processing uploaded curriculum:', req.file.originalname);
+      
+      let curriculumText = '';
+      
+      // Extract text based on file type
+      if (req.file.mimetype === 'text/plain') {
+        curriculumText = req.file.buffer.toString('utf-8');
+      } else if (req.file.mimetype === 'application/pdf') {
+        const pdf = (await import('pdf-parse')).default;
+        const pdfData = await pdf(req.file.buffer);
+        curriculumText = pdfData.text;
+      } else {
+        // For .doc and .docx files, we'll treat them as text for now
+        // In production, you'd want to use a library like mammoth for proper .docx parsing
+        curriculumText = req.file.buffer.toString('utf-8');
+      }
+
+      if (!curriculumText.trim()) {
+        return res.status(400).json({ message: "Could not extract text from file" });
+      }
+
+      console.log('[AI] Processing curriculum with AI...');
+      const { processUploadedCurriculum } = await import('./openai');
+      const result = await processUploadedCurriculum(curriculumText);
+      
+      console.log('[AI] Curriculum processed successfully');
+      res.json(result);
+    } catch (error: any) {
+      console.error("[AI] Error processing uploaded curriculum:", error.message || error);
+      res.status(500).json({ message: "Failed to process curriculum file", error: error.message });
     }
   });
 

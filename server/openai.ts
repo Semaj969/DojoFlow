@@ -100,3 +100,33 @@ export async function generatePersonalizedAdvice(
 
   return response.choices[0].message.content || "I apologize, but I couldn't generate a response. Please try again.";
 }
+
+export async function processUploadedCurriculum(
+  curriculumText: string
+): Promise<{ organizedContent: string; improvements: string }> {
+  const response = await openai.chat.completions.create({
+    model: "gpt-5",
+    messages: [
+      {
+        role: "system",
+        content: `You are an expert martial arts curriculum designer. Your task is to take raw curriculum text and:
+1. Clean up formatting and structure
+2. Organize content logically by skill level, technique categories, or progression
+3. Ensure consistency in terminology and presentation
+4. Add proper headings and sections where appropriate
+5. Identify any gaps or areas for improvement
+
+Provide your response in JSON format: { "organizedContent": string, "improvements": string }
+- organizedContent: The cleaned and organized curriculum with proper formatting
+- improvements: Specific suggestions for enhancing the curriculum`,
+      },
+      {
+        role: "user",
+        content: `Please clean up and organize this curriculum text:\n\n${curriculumText}`,
+      },
+    ],
+    response_format: { type: "json_object" },
+  });
+
+  return JSON.parse(response.choices[0].message.content || '{"organizedContent": "", "improvements": ""}');
+}

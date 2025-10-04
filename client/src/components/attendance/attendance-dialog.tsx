@@ -17,6 +17,7 @@ interface AttendanceDialogProps {
 
 export default function AttendanceDialog({ classData, open, onOpenChange }: AttendanceDialogProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -105,8 +106,6 @@ export default function AttendanceDialog({ classData, open, onOpenChange }: Atte
 
   const checkedInCount = enrolledStudents.filter((s: any) => s.isCheckedIn).length;
   const totalStudents = enrolledStudents.length;
-
-  const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
 
   const handleSelectStudent = (studentId: string, checked: boolean) => {
     if (checked) {

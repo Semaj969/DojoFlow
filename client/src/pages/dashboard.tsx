@@ -1,12 +1,17 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Sidebar from "@/components/layout/sidebar";
 import TopBar from "@/components/layout/topbar";
+import AttendanceDialog from "@/components/attendance/attendance-dialog";
 import { Users, Calendar, DollarSign, Trophy, Clock, MapPin, User } from "lucide-react";
 
 export default function Dashboard() {
+  const [selectedClass, setSelectedClass] = useState<any>(null);
+  const [isAttendanceDialogOpen, setIsAttendanceDialogOpen] = useState(false);
+
   const { data: stats, isLoading: isLoadingStats } = useQuery({
     queryKey: ['/api/dashboard/stats'],
   });
@@ -178,7 +183,14 @@ export default function Dashboard() {
                               )}
                             </div>
                           </div>
-                          <Button size="sm" data-testid={`button-take-attendance-${classItem.id}`}>
+                          <Button 
+                            size="sm" 
+                            onClick={() => {
+                              setSelectedClass(classItem);
+                              setIsAttendanceDialogOpen(true);
+                            }}
+                            data-testid={`button-take-attendance-${classItem.id}`}
+                          >
                             Take Attendance
                           </Button>
                         </div>
@@ -241,6 +253,12 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+
+        <AttendanceDialog
+          classData={selectedClass}
+          open={isAttendanceDialogOpen}
+          onOpenChange={setIsAttendanceDialogOpen}
+        />
       </main>
     </div>
   );

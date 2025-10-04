@@ -16,6 +16,7 @@ export default function Classes() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [selectedClass, setSelectedClass] = useState<any>(null);
   const [isAttendanceDialogOpen, setIsAttendanceDialogOpen] = useState(false);
+  const [isManageDialogOpen, setIsManageDialogOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -48,8 +49,40 @@ export default function Classes() {
     },
   });
 
+  const updateClassMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => {
+      return apiRequest('PATCH', `/api/classes/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/classes'] });
+      setIsManageDialogOpen(false);
+      toast({
+        title: "Success",
+        description: "Class updated successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to update class",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleAddClass = (classData: any) => {
     addClassMutation.mutate(classData);
+  };
+
+  const handleUpdateClass = (classData: any) => {
+    if (selectedClass) {
+      updateClassMutation.mutate({ id: selectedClass.id, data: classData });
+    }
+  };
+
+  const handleManageClick = (cls: any) => {
+    setSelectedClass(cls);
+    setIsManageDialogOpen(true);
   };
 
   // Group classes by date for better organization
@@ -200,6 +233,7 @@ export default function Classes() {
                                 <Button 
                                   variant="outline" 
                                   size="sm"
+                                  onClick={() => handleManageClick(cls)}
                                   data-testid={`button-manage-${cls.id}`}
                                 >
                                   Manage
@@ -248,6 +282,20 @@ export default function Classes() {
           open={isAttendanceDialogOpen}
           onOpenChange={setIsAttendanceDialogOpen}
         />
+
+        <Dialog open={isManageDialogOpen} onOpenChange={setIsManageDialogOpen}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Manage Class - {selectedClass?.name}</DialogTitle>
+            </DialogHeader>
+            <ClassForm 
+              initialData={selectedClass}
+              onSubmit={handleUpdateClass}
+              loading={updateClassMutation.isPending}
+              programs={programs}
+            />
+          </DialogContent>
+        </Dialog>
       </main>
     </div>
   );
